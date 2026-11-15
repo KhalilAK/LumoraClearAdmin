@@ -4,7 +4,7 @@ import { Skeleton } from "../components/Skeleton";
 import { AccordionItem, AccordionField } from "../components/Accordion";
 import { Pager } from "../components/Pager";
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 // SCREAMING_SNAKE_CASE action codes -> "Title Case" for a readable label,
 // e.g. "PASSWORD_UPDATED" -> "Password Updated". Exact code is still
@@ -53,14 +53,24 @@ export function Logs() {
   const [expandedLogs, setExpandedLogs] = useState<Set<number>>(new Set());
 
   useEffect(() => {
+    // Ignore responses for a page the user has already moved past.
+    let cancelled = false;
     setLoading(true);
     setError(null);
     setExpandedLogs(new Set());
     api
       .getLogs(PAGE_SIZE, offset)
-      .then(setLogsResponse)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load logs"))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (cancelled) return;
+        setLogsResponse(res);
+        // Warm the next page so "Next" is instant.
+        if (offset + PAGE_SIZE < res.total) api.prefetchLogs(PAGE_SIZE, offset + PAGE_SIZE);
+      })
+      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Failed to load logs"))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, [offset]);
 
   function toggleLog(id: number) {
@@ -81,7 +91,7 @@ export function Logs() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      {loading && (
+      {loading && !logsResponse && (
         <section className="card">
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <Skeleton width="30%" height={20} />
@@ -95,8 +105,8 @@ export function Logs() {
         </section>
       )}
 
-      {!loading && logsResponse && (
-        <section className="card">
+      {logsResponse && (
+        <section className={`card${loading ? " is-loading" : ""}`} aria-busy={loading}>
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <div className="card-title" style={{ margin: 0 }}>
               Activity ({logsResponse.total})
@@ -107,7 +117,7 @@ export function Logs() {
                   ? 0
                   : `${offset + 1}–${Math.min(offset + PAGE_SIZE, logsResponse.total)} of ${logsResponse.total}`}
               </span>
-              <Pager offset={offset} limit={PAGE_SIZE} total={logsResponse.total} onOffsetChange={setOffset} />
+              <Pager offset={offset} limit={PAGE_SIZE} total={logsResponse.total} onOffsetChange={setOffset} disabled={loading} />
             </div>
           </div>
 

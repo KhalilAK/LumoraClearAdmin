@@ -4,6 +4,8 @@
 // calling the backend's own domain directly makes it a cross-site cookie,
 // which iOS Safari/Chrome (both WebKit) block by default (this is what broke
 // mobile login). Only set VITE_API_BASE_URL to bypass the proxy on purpose.
+import { cached, prefetch } from "./cache";
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
 export class ApiError extends Error {
@@ -36,6 +38,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const tableRowsKey = (key: string, limit: number, offset: number) => `rows:${key}:${limit}:${offset}`;
+const fetchTableRows = (key: string, limit: number, offset: number) =>
+  request<TableRowsResponse>(`/api/tables/${encodeURIComponent(key)}/rows?limit=${limit}&offset=${offset}`);
+const fetchLogs = (limit: number, offset: number) => request<LogsResponse>(`/api/logs?limit=${limit}&offset=${offset}`);
+const fetchUpdates = (repoKey: string, page: number, perPage: number) =>
+  request<UpdatesResponse>(`/api/logs/updates/${encodeURIComponent(repoKey)}?page=${page}&per_page=${perPage}`);
+
 export const api = {
   login: (email: string, password: string) =>
     request<{ ok: true; role: string }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
@@ -43,16 +52,20 @@ export const api = {
   me: () => request<{ authenticated: boolean; role?: string }>("/api/auth/me"),
 
   listTables: () => request<TableMeta[]>("/api/tables"),
-  getTableRows: (key: string, limit: number, offset: number) =>
-    request<TableRowsResponse>(`/api/tables/${encodeURIComponent(key)}/rows?limit=${limit}&offset=${offset}`),
+  getTableRows: (key: string, limit: number, offset: number) => cached(tableRowsKey(key, limit, offset), () => fetchTableRows(key, limit, offset)),
+  prefetchTableRows: (key: string, limit: number, offset: number) => prefetch(tableRowsKey(key, limit, offset), () => fetchTableRows(key, limit, offset)),
 
   getThemeColors: () => request<ThemeColorsResponse>("/api/theme/colors"),
   putThemeColors: (mode: "light" | "dark", colors: Record<string, string>) =>
     request<Record<string, unknown>>("/api/theme/colors", { method: "PUT", body: JSON.stringify({ mode, colors }) }),
 
-  getLogs: (limit: number, offset: number) => request<LogsResponse>(`/api/logs?limit=${limit}&offset=${offset}`),
+  getLogs: (limit: number, offset: number) => cached(`logs:${limit}:${offset}`, () => fetchLogs(limit, offset)),
+  prefetchLogs: (limit: number, offset: number) => prefetch(`logs:${limit}:${offset}`, () => fetchLogs(limit, offset)),
   getRepos: () => request<RepoOption[]>("/api/logs/repos"),
-  getUpdates: (repoKey: string) => request<CommitUpdate[]>(`/api/logs/updates/${encodeURIComponent(repoKey)}`),
+  getUpdates: (repoKey: string, page: number, perPage: number) =>
+    cached(`updates:${repoKey}:${page}:${perPage}`, () => fetchUpdates(repoKey, page, perPage)),
+  prefetchUpdates: (repoKey: string, page: number, perPage: number) =>
+    prefetch(`updates:${repoKey}:${page}:${perPage}`, () => fetchUpdates(repoKey, page, perPage)),
   getDashboardLayout: () => request<DashboardLayoutResponse>("/api/dashboard-layout"),
   putDashboardLayout: (order: string[]) =>
     request<DashboardLayoutResponse>("/api/dashboard-layout", { method: "PUT", body: JSON.stringify({ order }) }),
@@ -153,6 +166,13 @@ export interface CommitUpdate {
   avatar: string | null;
   date: string;
   url: string;
+}
+
+export interface UpdatesResponse {
+  commits: CommitUpdate[];
+  page: number;
+  perPage: number;
+  hasMore: boolean;
 }
 
 export interface DashboardLayoutResponse {

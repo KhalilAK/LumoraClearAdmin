@@ -8,15 +8,23 @@ export function LoginSkeleton() {
   return (
     <div className="login-shell">
       <div className="card login-card">
-        <Skeleton height={24} width="65%" style={{ margin: "0 auto 24px" }} />
+        <div className="login-header">
+          <Skeleton height={56} width={56} style={{ borderRadius: 16 }} />
+          <Skeleton height={24} width="55%" />
+          <Skeleton height={14} width="65%" />
+        </div>
 
-        <Skeleton height={12} width="20%" style={{ marginBottom: 6 }} />
-        <Skeleton height={40} style={{ marginBottom: 16 }} />
+        <div className="form-field">
+          <Skeleton height={12} width="20%" />
+          <Skeleton height={44} />
+        </div>
 
-        <Skeleton height={12} width="30%" style={{ marginBottom: 6 }} />
-        <Skeleton height={40} style={{ marginBottom: 16 }} />
+        <div className="form-field">
+          <Skeleton height={12} width="30%" />
+          <Skeleton height={44} />
+        </div>
 
-        <Skeleton height={40} />
+        <Skeleton height={46} />
       </div>
     </div>
   );

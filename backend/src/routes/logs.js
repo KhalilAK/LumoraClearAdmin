@@ -39,6 +39,13 @@ logsRouter.get("/repos", (req, res) => {
   res.json(Object.entries(REPOS).map(([key, { label }]) => ({ key, label })));
 });
 
+// GitHub responses are cached briefly per repo/page — commits change rarely,
+// and this keeps page flips instant and well under GitHub's rate limit.
+const UPDATES_TTL_MS = 60_000;
+const UPDATES_MAX_PER_PAGE = 100;
+const UPDATES_DEFAULT_PER_PAGE = 20;
+const updatesCache = new Map();
+
 logsRouter.get("/updates/:repoKey", async (req, res) => {
   const target = REPOS[req.params.repoKey];
   if (!target) {
@@ -50,8 +57,16 @@ logsRouter.get("/updates/:repoKey", async (req, res) => {
     return res.status(502).json({ error: "GITHUB_API_KEY is not configured on the server" });
   }
 
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const perPage = Math.min(UPDATES_MAX_PER_PAGE, Math.max(1, parseInt(req.query.per_page, 10) || UPDATES_DEFAULT_PER_PAGE));
+  const cacheKey = `${req.params.repoKey}:${page}:${perPage}`;
+  const hit = updatesCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < UPDATES_TTL_MS) {
+    return res.json(hit.body);
+  }
+
   try {
-    const response = await fetch(`https://api.github.com/repos/${target.owner}/${target.repo}/commits?sha=main`, {
+    const response = await fetch(`https://api.github.com/repos/${target.owner}/${target.repo}/commits?sha=main&per_page=${perPage}&page=${page}`, {
       headers: {
         Authorization: `Bearer ${process.env.GITHUB_API_KEY}`,
         Accept: "application/vnd.github+json",
@@ -78,7 +93,14 @@ logsRouter.get("/updates/:repoKey", async (req, res) => {
       url: commit.html_url,
     }));
 
-    res.json(updates);
+    // GitHub signals further pages via the Link header (rel="next").
+    const hasMore = /rel="next"/.test(response.headers.get("link") || "");
+    const body = { commits: updates, page, perPage, hasMore };
+
+    updatesCache.set(cacheKey, { body, at: Date.now() });
+    if (updatesCache.size > 200) updatesCache.delete(updatesCache.keys().next().value);
+
+    res.json(body);
   } catch (err) {
     console.error("[logs] failed to fetch GitHub updates:", err.message);
     res.status(502).json({ error: "Failed to fetch GitHub updates", detail: err.message });

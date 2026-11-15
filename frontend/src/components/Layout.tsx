@@ -1,98 +1,67 @@
-import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { DatabaseIcon, EditIcon, LogoutIcon, LogsIcon, MoonIcon, SunIcon, UpdatesIcon } from "./Icons";
 import logo from "../assets/logo.png";
 
 const NAV_ITEMS = [
-  { to: "/logs", label: "Logs" },
-  { to: "/edit", label: "Edit" },
-  { to: "/updates", label: "Updates" },
-  { to: "/database", label: "Database" },
+  { to: "/logs", label: "Logs", Icon: LogsIcon },
+  { to: "/edit", label: "Edit", Icon: EditIcon },
+  { to: "/updates", label: "Updates", Icon: UpdatesIcon },
+  { to: "/database", label: "Database", Icon: DatabaseIcon },
 ];
 
+// Desktop: sticky glass header with inline nav tabs.
+// Mobile (≤720px): header keeps brand + theme/logout; nav moves to a fixed
+// bottom tab bar so it's always one thumb-tap away.
 export function Layout() {
   const { mode, toggleMode } = useTheme();
   const { logout } = useAuth();
-  const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [menuOpen]);
 
   return (
     <div className="page-shell">
-      <header className="hero-header">
-        <div className="hero-inner">
+      <header className="app-header">
+        <div className="header-inner">
           <div className="brand">
             <img src={logo} alt="" className="brand-mark" />
-            LumoraClear Admin
+            <span className="brand-name">
+              LumoraClear <span className="brand-sub">Admin</span>
+            </span>
           </div>
 
-          <nav className="nav-tabs">
-            {NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={item.to} className={({ isActive }) => `nav-tab${isActive ? " active" : ""}`}>
-                {item.label}
+          <nav className="nav-tabs" aria-label="Main">
+            {NAV_ITEMS.map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} className={({ isActive }) => `nav-tab${isActive ? " active" : ""}`}>
+                <Icon size={16} />
+                {label}
               </NavLink>
             ))}
           </nav>
 
           <div className="header-actions">
-            <button className="icon-button" onClick={toggleMode} title="Toggle admin UI theme">
-              {mode === "dark" ? "☀️" : "🌙"}
+            <button className="icon-button" onClick={toggleMode} title="Toggle theme" aria-label="Toggle theme">
+              {mode === "dark" ? <SunIcon /> : <MoonIcon />}
             </button>
-            <button className="btn-logout" onClick={() => logout()}>
-              Logout
+            <button className="btn-logout" onClick={() => logout()} title="Log out" aria-label="Log out">
+              <LogoutIcon size={16} />
+              <span className="btn-logout-label">Logout</span>
             </button>
           </div>
-
-          <button className="icon-button hamburger-button" onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            ☰
-          </button>
         </div>
       </header>
-
-      {menuOpen && (
-        <div className="drawer-overlay" onClick={() => setMenuOpen(false)}>
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-top-row">
-              <span className="drawer-title">Menu</span>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button className="icon-button" onClick={toggleMode} title="Toggle admin UI theme">
-                  {mode === "dark" ? "☀️" : "🌙"}
-                </button>
-                <button className="icon-button" onClick={() => setMenuOpen(false)} aria-label="Close menu">
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <nav className="drawer-nav">
-              {NAV_ITEMS.map((item) => (
-                <NavLink key={item.to} to={item.to} className={({ isActive }) => `drawer-nav-item${isActive ? " active" : ""}`}>
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
-
-            <button className="btn-logout drawer-logout" onClick={() => logout()}>
-              Logout
-            </button>
-          </div>
-        </div>
-      )}
 
       <main className="page-content">
         <Outlet />
       </main>
+
+      <nav className="bottom-nav" aria-label="Main">
+        {NAV_ITEMS.map(({ to, label, Icon }) => (
+          <NavLink key={to} to={to} className={({ isActive }) => `bottom-nav-item${isActive ? " active" : ""}`}>
+            <Icon size={20} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

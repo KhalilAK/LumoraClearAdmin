@@ -29,42 +29,51 @@ export function Login() {
   return (
     <div className="login-shell">
       <form className="card login-card" onSubmit={onSubmit}>
-        <div className="brand" style={{ marginBottom: 20, justifyContent: "center" }}>
-          <img src={logo} alt="" className="brand-mark" />
-          LumoraClear Admin
+        <div className="login-header">
+          <img src={logo} alt="" className="login-logo" />
+          <h1 className="login-title">Welcome back</h1>
+          <p className="meta-text">Sign in to LumoraClear Admin</p>
         </div>
 
-        {error && (
-          <div className="error-banner" style={{ marginBottom: 16 }}>
-            {error}
-          </div>
-        )}
+        {error && <div className="error-banner">{error}</div>}
 
-        <label className="field-label" htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          type="email"
-          className="text-input"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          autoFocus
-          required
-          style={{ marginBottom: 16 }}
-        />
+        <div className="form-field">
+          <label className="field-label" htmlFor="email">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            className="text-input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            autoFocus
+            required
+          />
+        </div>
 
-        <label className="field-label" htmlFor="password">
-          Password
-        </label>
-        <input id="password" type="password" className="text-input" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <div className="form-field">
+          <label className="field-label" htmlFor="password">
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            className="text-input"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </div>
 
-        <button type="submit" className="btn-primary" style={{ width: "100%", marginTop: 16 }} disabled={submitting}>
+        <button type="submit" className="btn-primary btn-block" disabled={submitting}>
           {submitting ? (
-            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            <>
               <span className="spinner" />
-              Logging in…
-            </span>
+              Signing in…
+            </>
           ) : (
             "Sign in"
           )}

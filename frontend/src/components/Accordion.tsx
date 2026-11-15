@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChevronIcon } from "./Icons";
 
 // A tap-to-expand row per record, showing just its summary until opened.
 // Shared by the Database page (Schema/Rows, instead of a wide scrolling
@@ -15,14 +16,18 @@ export function AccordionItem({
   children: ReactNode;
 }) {
   return (
-    <div className="accordion-item">
-      <button className="accordion-header" onClick={onToggle}>
-        <span>{label}</span>
-        <span className="accordion-chevron">{expanded ? "▾" : "▸"}</span>
+    <div className={`accordion-item${expanded ? " open" : ""}`}>
+      <button className="accordion-header" onClick={onToggle} aria-expanded={expanded}>
+        <span className="accordion-label">{label}</span>
+        <Chevron open={expanded} />
       </button>
       {expanded && <div className="accordion-body">{children}</div>}
     </div>
   );
+}
+
+export function Chevron({ open }: { open: boolean }) {
+  return <ChevronIcon size={16} className={`accordion-chevron${open ? " open" : ""}`} />;
 }
 
 export function AccordionField({ label, value }: { label: string; value: ReactNode }) {

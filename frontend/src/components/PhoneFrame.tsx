@@ -47,7 +47,7 @@ export const PhoneFrame = forwardRef<PhoneFrameHandle, PhoneFrameProps>(function
   const indicatorHeight = Math.max(3, Math.round(width * 0.011));
 
   return (
-    <div className="phone-frame" style={{ width, height, padding: bezel, borderRadius: outerRadius }}>
+    <div className="phone-frame" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, padding: bezel, borderRadius: outerRadius }}>
       <div
         className="phone-frame-notch"
         style={{ top: bezel, width: notchWidth, height: notchHeight, borderRadius: `0 0 ${Math.round(notchHeight * 0.6)}px ${Math.round(notchHeight * 0.6)}px` }}

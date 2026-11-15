@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type CommitUpdate, type RepoOption } from "../api/client";
+import { api, ApiError, type CommitUpdate, type RepoOption, type UpdatesResponse } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
+import { Pager } from "../components/Pager";
+
+const PER_PAGE = 20;
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -9,7 +12,8 @@ function formatDate(value: string): string {
 export function Updates() {
   const [repos, setRepos] = useState<RepoOption[] | null>(null);
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
-  const [updates, setUpdates] = useState<CommitUpdate[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [updates, setUpdates] = useState<UpdatesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,16 +27,34 @@ export function Updates() {
       .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load repo list"));
   }, []);
 
+  function selectRepo(key: string) {
+    if (key === selectedRepo) return;
+    setSelectedRepo(key);
+    setPage(1);
+    setUpdates(null); // don't show the other repo's commits under this tab
+  }
+
   useEffect(() => {
     if (!selectedRepo) return;
+    // Ignore responses for a repo/page the user has already moved past.
+    let cancelled = false;
     setLoading(true);
     setError(null);
     api
-      .getUpdates(selectedRepo)
-      .then(setUpdates)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load updates"))
-      .finally(() => setLoading(false));
-  }, [selectedRepo]);
+      .getUpdates(selectedRepo, page, PER_PAGE)
+      .then((res) => {
+        if (cancelled) return;
+        setUpdates(res);
+        // Warm the next page, plus page 1 of the other repos so tab switches are instant.
+        if (res.hasMore) api.prefetchUpdates(selectedRepo, page + 1, PER_PAGE);
+        repos?.forEach((r) => r.key !== selectedRepo && api.prefetchUpdates(r.key, 1, PER_PAGE));
+      })
+      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Failed to load updates"))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRepo, page, repos]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -45,7 +67,7 @@ export function Updates() {
         {repos && repos.length > 0 && (
           <div className="pill-row">
             {repos.map((repo) => (
-              <button key={repo.key} className={`pill${selectedRepo === repo.key ? " active" : ""}`} onClick={() => setSelectedRepo(repo.key)}>
+              <button key={repo.key} className={`pill${selectedRepo === repo.key ? " active" : ""}`} onClick={() => selectRepo(repo.key)}>
                 {repo.label}
               </button>
             ))}
@@ -55,7 +77,7 @@ export function Updates() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      {loading && (
+      {loading && !updates && (
         <section className="card">
           <div className="update-list">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -71,13 +93,25 @@ export function Updates() {
         </section>
       )}
 
-      {!loading && updates && (
-        <section className="card">
+      {updates && (
+        <section className={`card${loading ? " is-loading" : ""}`} aria-busy={loading}>
+          <div className="toolbar-row" style={{ marginBottom: 8 }}>
+            <div className="card-title" style={{ margin: 0 }}>
+              Commits
+            </div>
+            <Pager
+              offset={(page - 1) * PER_PAGE}
+              limit={PER_PAGE}
+              hasMore={updates.hasMore}
+              onOffsetChange={(o) => setPage(Math.floor(o / PER_PAGE) + 1)}
+              disabled={loading}
+            />
+          </div>
           <div className="update-list">
-            {updates.map((commit) => (
+            {updates.commits.map((commit) => (
               <UpdateEntry key={commit.sha} commit={commit} />
             ))}
-            {updates.length === 0 && <div className="meta-text">No commits found.</div>}
+            {updates.commits.length === 0 && <div className="meta-text">No commits found.</div>}
           </div>
         </section>
       )}

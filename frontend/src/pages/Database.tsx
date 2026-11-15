@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, type TableMeta, type TableRowsResponse } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
-import { AccordionItem, AccordionField } from "../components/Accordion";
+import { AccordionItem, AccordionField, Chevron } from "../components/Accordion";
 import { Pager } from "../components/Pager";
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 export function Database() {
   const [tables, setTables] = useState<TableMeta[] | null>(null);
@@ -65,13 +65,23 @@ export function Database() {
 
   useEffect(() => {
     if (!selectedKey) return;
+    // Ignore responses for a table/page the user has already moved past.
+    let cancelled = false;
     setLoadingRows(true);
     setError(null);
     api
       .getTableRows(selectedKey, PAGE_SIZE, offset)
-      .then(setRowsResponse)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load rows"))
-      .finally(() => setLoadingRows(false));
+      .then((res) => {
+        if (cancelled) return;
+        setRowsResponse(res);
+        // Warm the next page so "Next" is instant.
+        if (offset + PAGE_SIZE < res.total) api.prefetchTableRows(selectedKey, PAGE_SIZE, offset + PAGE_SIZE);
+      })
+      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Failed to load rows"))
+      .finally(() => !cancelled && setLoadingRows(false));
+    return () => {
+      cancelled = true;
+    };
   }, [selectedKey, offset]);
 
   const selectedTable = useMemo(() => tables?.find((t) => t.key === selectedKey) ?? null, [tables, selectedKey]);
@@ -101,14 +111,8 @@ export function Database() {
             <button
               key={t.key}
               onClick={() => setSelectedKey(t.key)}
-              className="nav-tab"
-              style={{
-                textAlign: "left",
-                justifyContent: "flex-start",
-                background: t.key === selectedKey ? "var(--baseColor)" : "transparent",
-                color: t.key === selectedKey ? "var(--invertText)" : "var(--text)",
-              }}
-            >
+              onMouseEnter={() => api.prefetchTableRows(t.key, PAGE_SIZE, 0)}
+              className={`db-table-item${t.key === selectedKey ? " active" : ""}`}>
               {t.displayName}
             </button>
           ))}
@@ -155,7 +159,7 @@ export function Database() {
               <span className="card-title" style={{ margin: 0 }}>
                 Schema
               </span>
-              <span className="accordion-chevron">{schemaOpen ? "▾" : "▸"}</span>
+              <Chevron open={schemaOpen} />
             </button>
 
             {schemaOpen && (
@@ -169,9 +173,7 @@ export function Database() {
                       <>
                         {c.name}
                         {c.name === selectedTable.primaryKey && (
-                          <span className="meta-text" style={{ marginLeft: 6 }}>
-                            PK
-                          </span>
+                          <span className="badge">PK</span>
                         )}
                       </>
                     }
@@ -194,7 +196,7 @@ export function Database() {
                 <span className="card-title" style={{ margin: 0 }}>
                   Rows{rowsResponse ? ` (${rowsResponse.total})` : ""}
                 </span>
-                <span className="accordion-chevron">{rowsOpen ? "▾" : "▸"}</span>
+                <Chevron open={rowsOpen} />
               </button>
 
               {rowsOpen && rowsResponse && (
@@ -207,7 +209,7 @@ export function Database() {
               )}
             </div>
 
-            {rowsOpen && loadingRows && (
+            {rowsOpen && loadingRows && !rowsResponse && (
               <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 12 }}>
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Skeleton key={i} height={44} />
@@ -215,9 +217,9 @@ export function Database() {
               </div>
             )}
 
-            {rowsOpen && !loadingRows && (
-              <div className="accordion-list" style={{ marginTop: 12 }}>
-                {rowsResponse?.rows.map((row, i) => {
+            {rowsOpen && rowsResponse && (
+              <div className={`accordion-list${loadingRows ? " is-loading" : ""}`} style={{ marginTop: 12 }} aria-busy={loadingRows}>
+                {rowsResponse.rows.map((row, i) => {
                   const pkValue = row[selectedTable.primaryKey];
                   const label = pkValue !== undefined && pkValue !== null ? `${selectedTable.primaryKey}: ${pkValue}` : `Row ${offset + i + 1}`;
                   return (
@@ -228,7 +230,7 @@ export function Database() {
                     </AccordionItem>
                   );
                 })}
-                {rowsResponse && rowsResponse.rows.length === 0 && (
+                {rowsResponse.rows.length === 0 && (
                   <div className="meta-text" style={{ padding: "12px 4px" }}>
                     No rows.
                   </div>
