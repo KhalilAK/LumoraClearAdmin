@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { ChevronIcon, GripIcon } from "./Icons";
 
 export interface ReorderItem {
   key: string;
@@ -10,7 +11,7 @@ interface ReorderListProps {
   onMove: (from: number, to: number) => void;
 }
 
-// Drag-to-reorder list (handle icon, native HTML5 DnD) plus ▲/▼ buttons as a
+// Drag-to-reorder list (handle icon, native HTML5 DnD) plus up/down buttons as a
 // touch-friendly fallback — dragging doesn't work well on mobile. Used by any
 // page-layout reorder editor (Dashboard, Profile Tabs, future ones).
 export function ReorderList({ items, onMove }: ReorderListProps) {
@@ -33,20 +34,20 @@ export function ReorderList({ items, onMove }: ReorderListProps) {
           }}
         >
           <span className="reorder-handle" aria-hidden="true">
-            ⠿
+            <GripIcon size={16} />
           </span>
           <span className="reorder-label">{item.label}</span>
           <div className="reorder-buttons">
-            <button className="icon-button" disabled={index === 0} onClick={() => onMove(index, index - 1)} aria-label="Move up">
-              ▲
+            <button className="icon-button" disabled={index === 0} onClick={() => onMove(index, index - 1)} aria-label={`Move ${item.label} up`}>
+              <ChevronIcon size={15} style={{ transform: "rotate(-90deg)" }} />
             </button>
             <button
               className="icon-button"
               disabled={index === items.length - 1}
               onClick={() => onMove(index, index + 1)}
-              aria-label="Move down"
+              aria-label={`Move ${item.label} down`}
             >
-              ▼
+              <ChevronIcon size={15} style={{ transform: "rotate(90deg)" }} />
             </button>
           </div>
         </div>

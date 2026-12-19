@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
-import { PhoneFrame, type PhoneFrameHandle } from "../components/PhoneFrame";
+import type { PhoneFrameHandle } from "../components/PhoneFrame";
+import { EditorHeader } from "../components/EditorHeader";
+import { AppSimulator } from "../components/AppSimulator";
 import { ReorderList } from "../components/ReorderList";
-import { APP_PREVIEW_URL, APP_PREVIEW_ORIGIN } from "../config/preview";
+import { APP_PREVIEW_ORIGIN } from "../config/preview";
 
 // Which screen in the live simulator is currently showing, reported by the
 // Expo app itself via postMessage({ type: "LUMORACLEAR_CURRENT_PAGE", pageKey })
@@ -135,35 +137,27 @@ export function LayoutEditor() {
   const title = config?.title ?? currentPageKey;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <p className="meta-text">Follows whatever screen is showing in the preview — navigate the app below to switch.</p>
+    <div className="page-stack">
+      <p className="meta-text">You are editing the screen shown in the preview. Open another screen there to edit it.</p>
 
       {error && <div className="error-banner">{error}</div>}
 
       <div className="edit-preview-layout">
         <section className="card">
-          <div className="toolbar-row" style={{ marginBottom: 12 }}>
-            <div className="card-title" style={{ margin: 0 }}>
-              {title}
-            </div>
-            {config?.reorderable && (
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn-secondary" onClick={resetToDefault}>
-                  Reset to default order
-                </button>
-                <button className="btn-primary" onClick={save} disabled={saving}>
-                  {saving ? "Saving…" : "Save"}
-                </button>
-              </div>
-            )}
-          </div>
+          <EditorHeader
+            title={title}
+            saving={saving}
+            saved={savedAt !== null}
+            onSave={config?.reorderable ? save : undefined}
+            onReset={config?.reorderable ? resetToDefault : undefined}
+          />
 
-          {!config && <div className="meta-text">Unrecognized page ("{currentPageKey}").</div>}
+          {!config && <div className="empty-state">Unrecognized page ("{currentPageKey}").</div>}
 
-          {config && !config.reorderable && <div className="meta-text">No reordering available for this page.</div>}
+          {config && !config.reorderable && <div className="empty-state">This screen has nothing to reorder.</div>}
 
           {config && config.reorderable && loading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="skeleton-list">
               {config.defaultOrder.map((key) => (
                 <Skeleton key={key} height={44} />
               ))}
@@ -171,32 +165,20 @@ export function LayoutEditor() {
           )}
 
           {config && config.reorderable && !loading && (
-            <>
-              {savedAt && (
-                <div className="meta-text" style={{ marginBottom: 12 }}>
-                  Saved.
-                </div>
-              )}
-              <ReorderList items={order.map((key) => ({ key, label: config.labels?.[key] ?? key }))} onMove={moveTo} />
-            </>
+            <ReorderList items={order.map((key) => ({ key, label: config.labels?.[key] ?? key }))} onMove={moveTo} />
           )}
         </section>
 
         <section className="card">
-          <div className="card-title">Preview</div>
-
-          {!APP_PREVIEW_URL ? (
-            <div className="meta-text">
-              Set <code>VITE_APP_PREVIEW_URL</code> (frontend/.env) to the deployed Expo web app's URL to preview it here.
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-              <button className="btn-secondary" onClick={() => setLiveReloadKey((k) => k + 1)} style={{ alignSelf: "flex-end" }}>
-                Refresh
-              </button>
-              <PhoneFrame ref={liveFrameRef} key={liveReloadKey} src={APP_PREVIEW_URL} width={320} height={694} onLoad={sendLivePreview} />
-            </div>
-          )}
+          <div className="editor-header">
+            <h2 className="card-title">Preview</h2>
+          </div>
+          <AppSimulator
+            frameRef={liveFrameRef}
+            reloadKey={liveReloadKey}
+            onReload={() => setLiveReloadKey((k) => k + 1)}
+            onLoad={sendLivePreview}
+          />
         </section>
       </div>
     </div>

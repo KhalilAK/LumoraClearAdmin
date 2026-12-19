@@ -3,30 +3,36 @@ import { api, ApiError, type ThemeColorRow, type ThemeColorsResponse } from "../
 import { darkPalette, lightPalette } from "../theme/colors";
 import { useTheme } from "../context/ThemeContext";
 import { Skeleton } from "../components/Skeleton";
-import { PhoneFrame, type PhoneFrameHandle } from "../components/PhoneFrame";
+import type { PhoneFrameHandle } from "../components/PhoneFrame";
 import { ColorField } from "../components/ColorField";
-import { APP_PREVIEW_URL, APP_PREVIEW_ORIGIN } from "../config/preview";
+import { Segmented } from "../components/Segmented";
+import { EditorHeader } from "../components/EditorHeader";
+import { AppSimulator } from "../components/AppSimulator";
+import { APP_PREVIEW_ORIGIN } from "../config/preview";
 
 type Mode = "light" | "dark";
 
-const FIELD_LABELS: Record<string, string> = {
-  background: "Background",
-  secondaryBackground: "Secondary background",
-  boxBackground: "Box / card background",
-  text: "Text",
-  secondaryText: "Secondary text",
-  invertText: "Invert text (on filled surfaces)",
-  tint: "Tint (rare accent)",
-  buttonColor: "Button color",
-  baseColor: "Base color (brand)",
-  error: "Error",
-  errorLightLight: "Error surface (light tint)",
-  pending: "Bill status: pending",
-  paid: "Bill status: paid",
-  shadow: "Shadow",
-};
+// Grouped by what the color is used for, so the right one is easy to find.
+const FIELD_GROUPS: { title: string; fields: Record<string, string> }[] = [
+  {
+    title: "Brand",
+    fields: { baseColor: "Base color", buttonColor: "Button", tint: "Tint (rare accent)" },
+  },
+  {
+    title: "Backgrounds",
+    fields: { background: "Page", secondaryBackground: "Page, secondary", boxBackground: "Boxes and cards", shadow: "Shadow" },
+  },
+  {
+    title: "Text",
+    fields: { text: "Main text", secondaryText: "Secondary text", invertText: "Text on filled surfaces" },
+  },
+  {
+    title: "Status",
+    fields: { paid: "Bill paid", pending: "Bill pending", error: "Error", errorLightLight: "Error background" },
+  },
+];
 
-const FIELD_ORDER = Object.keys(FIELD_LABELS);
+const FIELD_ORDER = FIELD_GROUPS.flatMap((group) => Object.keys(group.fields));
 
 function defaultsFor(mode: Mode) {
   return mode === "light" ? lightPalette : darkPalette;
@@ -87,10 +93,12 @@ export function ColorScheme() {
 
   function updateField(key: string, value: string) {
     setDraft((d) => ({ ...d, [key]: value }));
+    setSavedAt(null);
   }
 
   function resetToDefaults() {
     setDraft(toEditable(null, mode));
+    setSavedAt(null);
   }
 
   async function save() {
@@ -112,15 +120,16 @@ export function ColorScheme() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div className="pill-row">
-        <button className={`pill${mode === "light" ? " active" : ""}`} onClick={() => switchMode("light")}>
-          Light
-        </button>
-        <button className={`pill${mode === "dark" ? " active" : ""}`} onClick={() => switchMode("dark")}>
-          Dark
-        </button>
-      </div>
+    <div className="page-stack">
+      <Segmented<Mode>
+        label="Theme"
+        value={mode}
+        onChange={switchMode}
+        options={[
+          { value: "light", label: "Light theme" },
+          { value: "dark", label: "Dark theme" },
+        ]}
+      />
 
       {error && <div className="error-banner">{error}</div>}
 
@@ -144,63 +153,50 @@ export function ColorScheme() {
       {!loading && (
         <div className="edit-preview-layout">
           <section className="card">
-            <div className="toolbar-row" style={{ marginBottom: 12 }}>
-              <div className="card-title" style={{ margin: 0 }}>
-                {mode === "light" ? "Light" : "Dark"} palette
-              </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn-secondary" onClick={resetToDefaults}>
-                  Reset to app defaults
-                </button>
-                <button className="btn-primary" onClick={save} disabled={saving}>
-                  {saving ? "Saving…" : "Save"}
-                </button>
-              </div>
-            </div>
+            <EditorHeader
+              title={`${mode === "light" ? "Light" : "Dark"} palette`}
+              saving={saving}
+              saved={savedAt !== null}
+              onSave={save}
+              onReset={resetToDefaults}
+            />
 
-            {savedAt && (
-              <div className="meta-text" style={{ marginBottom: 12 }}>
-                Saved.
-              </div>
-            )}
-
-            <div className="color-grid">
-              {FIELD_ORDER.map((key) => (
-                <ColorField key={key} fieldKey={key} label={FIELD_LABELS[key]} value={draft[key]} onChange={(v) => updateField(key, v)} />
-              ))}
-            </div>
+            {FIELD_GROUPS.map((group) => (
+              <fieldset key={group.title} className="field-group">
+                <legend>{group.title}</legend>
+                <div className="color-grid">
+                  {Object.entries(group.fields).map(([key, label]) => (
+                    <ColorField key={key} fieldKey={key} label={label} value={draft[key]} onChange={(v) => updateField(key, v)} />
+                  ))}
+                </div>
+              </fieldset>
+            ))}
           </section>
 
           <section className="card">
-            <div className="toolbar-row" style={{ marginBottom: 12 }}>
-              <div className="card-title" style={{ margin: 0 }}>
-                Preview
-              </div>
-              <div className="pill-row">
-                <button className={`pill${previewMode === "static" ? " active" : ""}`} onClick={() => setPreviewMode("static")}>
-                  Static Preview
-                </button>
-                <button className={`pill${previewMode === "live" ? " active" : ""}`} onClick={() => setPreviewMode("live")}>
-                  Live App Simulator
-                </button>
-              </div>
+            <div className="editor-header">
+              <h2 className="card-title">Preview</h2>
+              <Segmented<"static" | "live">
+                label="Preview type"
+                value={previewMode}
+                onChange={setPreviewMode}
+                options={[
+                  { value: "static", label: "Sample" },
+                  { value: "live", label: "Live app" },
+                ]}
+              />
             </div>
 
             {previewMode === "static" && <Preview colors={draft} />}
 
-            {previewMode === "live" &&
-              (!APP_PREVIEW_URL ? (
-                <div className="meta-text">
-                  Set <code>VITE_APP_PREVIEW_URL</code> (frontend/.env) to the deployed Expo web app's URL to preview it here.
-                </div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-                  <button className="btn-secondary" onClick={() => setLiveReloadKey((k) => k + 1)} style={{ alignSelf: "flex-end" }}>
-                    Refresh
-                  </button>
-                  <PhoneFrame ref={liveFrameRef} key={liveReloadKey} src={APP_PREVIEW_URL} width={320} height={694} onLoad={sendLivePreview} />
-                </div>
-              ))}
+            {previewMode === "live" && (
+              <AppSimulator
+                frameRef={liveFrameRef}
+                reloadKey={liveReloadKey}
+                onReload={() => setLiveReloadKey((k) => k + 1)}
+                onLoad={sendLivePreview}
+              />
+            )}
           </section>
         </div>
       )}

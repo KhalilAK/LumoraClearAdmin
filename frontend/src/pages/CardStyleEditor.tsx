@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type CardStyleFields, type CardStyleResponse, type CardStyleRow } from "../api/client";
 import { lightPalette, darkPalette } from "../theme/colors";
 import { Skeleton } from "../components/Skeleton";
-import { PhoneFrame, type PhoneFrameHandle } from "../components/PhoneFrame";
+import type { PhoneFrameHandle } from "../components/PhoneFrame";
 import { ColorField } from "../components/ColorField";
-import { APP_PREVIEW_URL, APP_PREVIEW_ORIGIN } from "../config/preview";
+import { Segmented } from "../components/Segmented";
+import { EditorHeader } from "../components/EditorHeader";
+import { AppSimulator } from "../components/AppSimulator";
+import { APP_PREVIEW_ORIGIN } from "../config/preview";
 
 type Mode = "light" | "dark";
 
@@ -125,15 +128,16 @@ export function CardStyleEditor() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div className="pill-row">
-        <button className={`pill${mode === "light" ? " active" : ""}`} onClick={() => switchMode("light")}>
-          Light
-        </button>
-        <button className={`pill${mode === "dark" ? " active" : ""}`} onClick={() => switchMode("dark")}>
-          Dark
-        </button>
-      </div>
+    <div className="page-stack">
+      <Segmented<Mode>
+        label="Theme"
+        value={mode}
+        onChange={switchMode}
+        options={[
+          { value: "light", label: "Light theme" },
+          { value: "dark", label: "Dark theme" },
+        ]}
+      />
 
       {error && <div className="error-banner">{error}</div>}
 
@@ -141,7 +145,7 @@ export function CardStyleEditor() {
         <div className="edit-preview-layout">
           <section className="card">
             <Skeleton width="30%" style={{ marginBottom: 16 }} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="skeleton-list">
               {SLIDERS.map((field) => (
                 <Skeleton key={field.key} height={44} />
               ))}
@@ -157,34 +161,23 @@ export function CardStyleEditor() {
       {!loading && (
         <div className="edit-preview-layout">
           <section className="card">
-            <div className="toolbar-row" style={{ marginBottom: 12 }}>
-              <div className="card-title" style={{ margin: 0 }}>
-                {mode === "light" ? "Light" : "Dark"} card style
-              </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn-secondary" onClick={resetToDefaults}>
-                  Reset to defaults
-                </button>
-                <button className="btn-primary" onClick={save} disabled={saving}>
-                  {saving ? "Saving…" : "Save"}
-                </button>
-              </div>
-            </div>
+            <EditorHeader
+              title={`${mode === "light" ? "Light" : "Dark"} card style`}
+              saving={saving}
+              saved={savedAt !== null}
+              onSave={save}
+              onReset={resetToDefaults}
+            />
 
-            {savedAt && (
-              <div className="meta-text" style={{ marginBottom: 12 }}>
-                Saved.
-              </div>
-            )}
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="field-stack">
               <ColorField fieldKey="borderColor" label="Border color" value={draft.borderColor} onChange={(v) => updateField("borderColor", v)} />
               <ColorField fieldKey="shadowColor" label="Shadow color" value={draft.shadowColor} onChange={(v) => updateField("shadowColor", v)} />
 
               {SLIDERS.map((field) => (
-                <div key={field.key} className="color-field">
-                  <label className="field-label" htmlFor={`card-style-${field.key}`}>
-                    {field.label} ({draft[field.key]})
+                <div key={field.key}>
+                  <label className="field-label slider-label" htmlFor={`card-style-${field.key}`}>
+                    {field.label}
+                    <output>{draft[field.key]}</output>
                   </label>
                   <input
                     id={`card-style-${field.key}`}
@@ -194,7 +187,7 @@ export function CardStyleEditor() {
                     step={field.step}
                     value={draft[field.key]}
                     onChange={(e) => updateField(field.key, Number(e.target.value))}
-                    style={{ width: "100%" }}
+                    className="slider"
                   />
                 </div>
               ))}
@@ -202,35 +195,29 @@ export function CardStyleEditor() {
           </section>
 
           <section className="card">
-            <div className="toolbar-row" style={{ marginBottom: 12 }}>
-              <div className="card-title" style={{ margin: 0 }}>
-                Preview
-              </div>
-              <div className="pill-row">
-                <button className={`pill${previewMode === "static" ? " active" : ""}`} onClick={() => setPreviewMode("static")}>
-                  Static Preview
-                </button>
-                <button className={`pill${previewMode === "live" ? " active" : ""}`} onClick={() => setPreviewMode("live")}>
-                  Live App Simulator
-                </button>
-              </div>
+            <div className="editor-header">
+              <h2 className="card-title">Preview</h2>
+              <Segmented<"static" | "live">
+                label="Preview type"
+                value={previewMode}
+                onChange={setPreviewMode}
+                options={[
+                  { value: "static", label: "Sample" },
+                  { value: "live", label: "Live app" },
+                ]}
+              />
             </div>
 
             {previewMode === "static" && <StaticPreview style={draft} mode={mode} />}
 
-            {previewMode === "live" &&
-              (!APP_PREVIEW_URL ? (
-                <div className="meta-text">
-                  Set <code>VITE_APP_PREVIEW_URL</code> (frontend/.env) to the deployed Expo web app's URL to preview it here.
-                </div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-                  <button className="btn-secondary" onClick={() => setLiveReloadKey((k) => k + 1)} style={{ alignSelf: "flex-end" }}>
-                    Refresh
-                  </button>
-                  <PhoneFrame ref={liveFrameRef} key={liveReloadKey} src={APP_PREVIEW_URL} width={320} height={694} onLoad={sendLivePreview} />
-                </div>
-              ))}
+            {previewMode === "live" && (
+              <AppSimulator
+                frameRef={liveFrameRef}
+                reloadKey={liveReloadKey}
+                onReload={() => setLiveReloadKey((k) => k + 1)}
+                onLoad={sendLivePreview}
+              />
+            )}
           </section>
         </div>
       )}

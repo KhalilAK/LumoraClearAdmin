@@ -20,23 +20,24 @@ export function ColorField({ fieldKey, label, value, onChange }: { fieldKey: str
   const parsed = splitHexAlpha(value);
 
   return (
-    <div className="color-field">
+    <div>
       <label className="field-label" htmlFor={fieldKey}>
         {label}
       </label>
       <div className="color-field-row">
-        {/* Renders via the browser's own CSS color parser, so it's accurate for
-            any format (hex incl. alpha, rgba(...), etc.), unlike the native
-            picker below which only understands 6-digit hex. */}
-        <div className="swatch-preview" style={{ backgroundColor: value }} title={value} />
-        <input
-          type="color"
-          className="swatch-input"
-          value={parsed?.rgbHex ?? "#000000"}
-          disabled={!parsed}
-          onChange={(e) => onChange(parsed ? `${e.target.value}${parsed.alphaSuffix}` : e.target.value)}
-          title={parsed ? "Pick a color (alpha, if any, is preserved)" : "Not a plain hex value — edit the text field directly"}
-        />
+        {/* The fill uses the browser's own CSS color parser, so it's accurate
+            for any format (hex incl. alpha, rgba(...), etc.). The native picker
+            only understands 6-digit hex, so it sits invisibly on top. */}
+        <div className="swatch" title={parsed ? "Pick a color (alpha, if any, is preserved)" : "Not a hex value. Edit the text instead."}>
+          <div className="swatch-fill" style={{ backgroundColor: value }} />
+          <input
+            type="color"
+            aria-label={`Pick ${label}`}
+            value={parsed?.rgbHex ?? "#000000"}
+            disabled={!parsed}
+            onChange={(e) => onChange(parsed ? `${e.target.value}${parsed.alphaSuffix}` : e.target.value)}
+          />
+        </div>
         <input id={fieldKey} type="text" className="text-input" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
       </div>
     </div>

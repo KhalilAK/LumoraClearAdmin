@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
-import { PhoneFrame, type PhoneFrameHandle } from "../components/PhoneFrame";
-import { APP_PREVIEW_URL, APP_PREVIEW_ORIGIN } from "../config/preview";
+import type { PhoneFrameHandle } from "../components/PhoneFrame";
+import { EditorHeader } from "../components/EditorHeader";
+import { AppSimulator } from "../components/AppSimulator";
+import { APP_PREVIEW_ORIGIN } from "../config/preview";
 
 interface FieldConfig {
   key: string;
@@ -289,28 +291,24 @@ export function ContentEditor() {
   const title = config?.title ?? currentPageKey;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <p className="meta-text">Follows whatever screen is showing in the preview — navigate the app below to switch.</p>
+    <div className="page-stack">
+      <p className="meta-text">You are editing the screen shown in the preview. Open another screen there to edit it.</p>
 
       {error && <div className="error-banner">{error}</div>}
 
       <div className="edit-preview-layout">
         <section className="card">
-          <div className="toolbar-row" style={{ marginBottom: 12 }}>
-            <div className="card-title" style={{ margin: 0 }}>
-              {title}
-            </div>
-            {config && (
-              <button className="btn-primary" onClick={save} disabled={saving}>
-                {saving ? "Saving…" : "Save"}
-              </button>
-            )}
-          </div>
+          <EditorHeader
+            title={title}
+            saving={saving}
+            saved={savedAt !== null}
+            onSave={config ? save : undefined}
+          />
 
-          {!config && <div className="meta-text">Unrecognized page ("{currentPageKey}").</div>}
+          {!config && <div className="empty-state">Unrecognized page ("{currentPageKey}").</div>}
 
           {config && loading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="skeleton-list">
               {config.fields.map((field) => (
                 <Skeleton key={field.key} height={44} />
               ))}
@@ -318,11 +316,9 @@ export function ContentEditor() {
           )}
 
           {config && !loading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {savedAt && <div className="meta-text">Saved.</div>}
-
+            <div className="field-stack">
               {config.fields.map((field) => (
-                <div key={field.key} className="color-field">
+                <div key={field.key}>
                   <label className="field-label" htmlFor={`content-${field.key}`}>
                     {field.label}
                   </label>
@@ -350,20 +346,14 @@ export function ContentEditor() {
         </section>
 
         <section className="card">
-          <div className="card-title">Preview</div>
-
-          {!APP_PREVIEW_URL ? (
-            <div className="meta-text">
-              Set <code>VITE_APP_PREVIEW_URL</code> (frontend/.env) to the deployed Expo web app's URL to preview it here.
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-              <button className="btn-secondary" onClick={() => setLiveReloadKey((k) => k + 1)} style={{ alignSelf: "flex-end" }}>
-                Refresh
-              </button>
-              <PhoneFrame ref={liveFrameRef} key={liveReloadKey} src={APP_PREVIEW_URL} width={320} height={694} />
-            </div>
-          )}
+          <div className="editor-header">
+            <h2 className="card-title">Preview</h2>
+          </div>
+          <AppSimulator
+            frameRef={liveFrameRef}
+            reloadKey={liveReloadKey}
+            onReload={() => setLiveReloadKey((k) => k + 1)}
+          />
         </section>
       </div>
     </div>
