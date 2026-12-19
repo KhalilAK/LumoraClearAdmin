@@ -1,20 +1,18 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type CommitUpdate, type RepoOption, type UpdatesResponse } from "../api/client";
+import { api, ApiError, type CommitUpdate, type RepoOption } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
-import { Pager } from "../components/Pager";
-
-const PER_PAGE = 20;
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
+import { ListFooter } from "../components/ListFooter";
+import { SearchBox } from "../components/SearchBox";
+import { Segmented } from "../components/Segmented";
+import { formatDateTime, formatTime, groupByDay } from "../utils/format";
+import { useInfiniteList } from "../utils/useInfiniteList";
 
 export function Updates() {
   const [repos, setRepos] = useState<RepoOption[] | null>(null);
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [updates, setUpdates] = useState<UpdatesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [branches, setBranches] = useState<string[]>([]);
+  const [branch, setBranch] = useState(""); // "" = all branches
+  const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,59 +28,81 @@ export function Updates() {
   function selectRepo(key: string) {
     if (key === selectedRepo) return;
     setSelectedRepo(key);
-    setPage(1);
-    setUpdates(null); // don't show the other repo's commits under this tab
+    setBranches([]);
+    setBranch("");
+    setSearch("");
   }
 
   useEffect(() => {
     if (!selectedRepo) return;
-    // Ignore responses for a repo/page the user has already moved past.
     let cancelled = false;
-    setLoading(true);
-    setError(null);
     api
-      .getUpdates(selectedRepo, page, PER_PAGE)
-      .then((res) => {
-        if (cancelled) return;
-        setUpdates(res);
-        // Warm the next page, plus page 1 of the other repos so tab switches are instant.
-        if (res.hasMore) api.prefetchUpdates(selectedRepo, page + 1, PER_PAGE);
-        repos?.forEach((r) => r.key !== selectedRepo && api.prefetchUpdates(r.key, 1, PER_PAGE));
-      })
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Failed to load updates"))
-      .finally(() => !cancelled && setLoading(false));
+      .getBranches(selectedRepo)
+      .then((res) => !cancelled && setBranches(res))
+      .catch(() => {}); // the commit list reports the same failure
     return () => {
       cancelled = true;
     };
-  }, [selectedRepo, page, repos]);
+  }, [selectedRepo]);
+
+  const list = useInfiniteList<CommitUpdate>(
+    selectedRepo && JSON.stringify([selectedRepo, branch, search]),
+    async (offset, limit) => {
+      const page = Math.floor(offset / limit) + 1;
+      const res = await api.getUpdates(selectedRepo!, branch, search, page, limit);
+      // Warm the next batch so scrolling doesn't have to wait for it.
+      if (res.hasMore) api.prefetchUpdates(selectedRepo!, branch, search, page + 1, limit);
+      return { rows: res.commits, hasMore: res.hasMore };
+    },
+    (commit) => commit.sha
+  );
+  const failure = error ?? (list.rows ? null : list.error);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="page-stack">
       <div className="toolbar-row">
         <div>
           <h1 className="page-title">Updates</h1>
-          <p className="meta-text">Recent commits to main.</p>
+          <p className="page-subtitle">{branch ? `Commits on ${branch}, newest first.` : "Commits on every branch, newest first."}</p>
         </div>
 
         {repos && repos.length > 0 && (
-          <div className="pill-row">
-            {repos.map((repo) => (
-              <button key={repo.key} className={`pill${selectedRepo === repo.key ? " active" : ""}`} onClick={() => selectRepo(repo.key)}>
-                {repo.label}
-              </button>
-            ))}
+          <div className="db-actions">
+            <select
+              className="text-input branch-select"
+              aria-label="Branch"
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+            >
+              <option value="">All branches</option>
+              {branches.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <Segmented
+              label="Repository"
+              options={repos.map((repo) => ({ value: repo.key, label: repo.label }))}
+              value={selectedRepo}
+              onChange={selectRepo}
+            />
           </div>
         )}
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {selectedRepo && (
+        <SearchBox key={selectedRepo} label="Search commits" hint="message, author or ID" onSearch={setSearch} />
+      )}
 
-      {loading && !updates && (
-        <section className="card">
+      {failure && <div className="error-banner">{failure}</div>}
+
+      {!list.rows && !failure && (
+        <section className="card card-flush">
           <div className="update-list">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="update-entry">
-                <Skeleton width={36} height={36} style={{ borderRadius: 50, flexShrink: 0 }} />
+                <Skeleton width={32} height={32} style={{ borderRadius: 50 }} />
                 <div className="update-body">
                   <Skeleton height={14} width="70%" />
                   <Skeleton height={12} width="40%" />
@@ -93,26 +113,20 @@ export function Updates() {
         </section>
       )}
 
-      {updates && (
-        <section className={`card${loading ? " is-loading" : ""}`} aria-busy={loading}>
-          <div className="toolbar-row" style={{ marginBottom: 8 }}>
-            <div className="card-title" style={{ margin: 0 }}>
-              Commits
+      {list.rows && (
+        <section className="card card-flush" aria-busy={list.loading}>
+          {list.rows.length === 0 && <p className="empty-state">{search ? `Nothing matches "${search}".` : "No commits found."}</p>}
+          {groupByDay(list.rows, (commit) => commit.date).map((group) => (
+            <div key={group.items[0].sha}>
+              <h2 className="day-heading">{group.day}</h2>
+              <div className="update-list">
+                {group.items.map((commit) => (
+                  <UpdateEntry key={commit.sha} commit={commit} />
+                ))}
+              </div>
             </div>
-            <Pager
-              offset={(page - 1) * PER_PAGE}
-              limit={PER_PAGE}
-              hasMore={updates.hasMore}
-              onOffsetChange={(o) => setPage(Math.floor(o / PER_PAGE) + 1)}
-              disabled={loading}
-            />
-          </div>
-          <div className="update-list">
-            {updates.commits.map((commit) => (
-              <UpdateEntry key={commit.sha} commit={commit} />
-            ))}
-            {updates.commits.length === 0 && <div className="meta-text">No commits found.</div>}
-          </div>
+          ))}
+          <ListFooter list={list} />
         </section>
       )}
     </div>
@@ -128,16 +142,23 @@ function UpdateEntry({ commit }: { commit: CommitUpdate }) {
       {commit.avatar ? <img src={commit.avatar} alt="" className="update-avatar" /> : <div className="update-avatar update-avatar-placeholder" aria-hidden="true" />}
 
       <div className="update-body">
-        <div className="update-header">
-          <span className="update-message">{firstLine}</span>
-          <a href={commit.url} target="_blank" rel="noreferrer" className="update-sha">
-            {commit.shortSha}
-          </a>
-        </div>
-        {restText && <div className="meta-text update-detail">{restText}</div>}
-        <div className="log-meta">
-          {commit.username !== "Unknown" ? `@${commit.username}` : commit.author} • {formatDate(commit.date)}
-        </div>
+        <span className="update-message">{firstLine}</span>
+        {restText && <div className="update-detail">{restText}</div>}
+        {commit.unmergedBranches?.map((name) => (
+          <span key={name} className="branch-tag">
+            {name}, not in main
+          </span>
+        ))}
+        <span className="meta-text">{commit.username !== "Unknown" ? `@${commit.username}` : commit.author}</span>
+      </div>
+
+      <div className="update-side">
+        <time dateTime={commit.date} title={formatDateTime(commit.date)}>
+          {formatTime(commit.date)}
+        </time>
+        <a href={commit.url} target="_blank" rel="noreferrer" className="update-sha" aria-label={`View commit ${commit.shortSha} on GitHub`}>
+          {commit.shortSha}
+        </a>
       </div>
     </div>
   );
