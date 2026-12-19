@@ -10,10 +10,14 @@ export const pageContentRouter = Router();
 const PAGE_CONTENT_REGISTRY = {
   dashboard: [
     "title",
+    "totalDueTitle",
+    "totalDueSubtitle",
+    "viewBreakdownButton",
     "upcomingTitle",
     "potentialErrorsTitle",
     "potentialErrorsAllClear",
     "potentialErrorsMessage",
+    "potentialErrorsExplanation",
     "potentialErrorsButton",
     "benefitsBudTitle",
     "spendingTitle",
@@ -21,71 +25,19 @@ const PAGE_CONTENT_REGISTRY = {
     "recentBillsAddButton",
     "recentBillsViewAllButton",
     "recentBillsEmptyMessage",
-    "totalDueTitle",
-    "totalDueSubtitle",
-    "viewBreakdownButton",
     "connectPayerButton",
     "connectPayerMaybeLater",
   ],
-  profile: ["title", "subtitle", "personalInfoSectionTitle", "contactInfoSectionTitle", "logoutButton", "deleteAccountButton"],
-  profileTabs: [
-    "title",
-    "subtitle",
-    "settingsSectionTitle",
-    "moreSectionTitle",
-    "tabProfile",
-    "tabInsurance",
-    "tabBills",
-    "tabNotifications",
-    "tabTheme",
-    "tabRateReview",
-  ],
-  profileBills: ["title", "subtitle", "sectionTitle", "autoBillsLabel", "autoBillsDescription", "autoBillsEnabledMessage"],
-  profileNotifications: ["title", "subtitle", "sectionTitle", "emailTitle", "emailSubtitle", "pushTitle", "pushSubtitle"],
-  profileTheme: ["title", "subtitle", "sectionTitle", "modeLabel", "modeDescription", "lightLabel", "darkLabel"],
-  profileReview: [
-    "title",
-    "subtitle",
-    "ratingSectionTitle",
-    "ratingSectionSubtitle",
-    "descriptionPlaceholder",
-    "submitButton",
-    "storeSectionTitle",
-    "storeSectionDescription",
-    "appStoreButton",
-  ],
-  // These 7 use only the explicitly-named keys given for them — "etc." /
-  // "field labels per step" / "sync-error copy" on login, signup, and plans
-  // respectively were left unenumerated, so those fields aren't editable
-  // here yet. Add them once the full key names are confirmed.
-  login: ["emailLabel", "passwordLabel", "loginButton", "signUpButton", "forgotPasswordLink", "socialDividerText"],
-  signup: [
-    "step1Label",
-    "step2Label",
-    "step3Label",
-    "continueButton",
-    "signUpButton",
-    "backButton",
-    "alreadyHaveAccountLink",
-    "passwordReq1",
-    "passwordReq2",
-    "passwordReq3",
-    "passwordReq4",
-    "passwordReq5",
-  ],
-  forgotPassword: ["phoneLabel", "sendCodeButton", "cancelButton", "noPhoneLink"],
-  verifyCode: ["codeLabel", "approveButton", "cancelButton"],
-  updatePassword: ["newPasswordLabel", "confirmPasswordLabel", "updateButton", "cancelButton", "passwordReq1", "passwordReq2", "passwordReq3", "passwordReq4", "passwordReq5"],
   bills: [
     "title",
     "emptyMessage",
     "filterEmptyMessage",
+    "serviceDateLabel",
     "potentialIssueTitle",
     "potentialIssueMessage",
     "reviewBillButton",
     "syncErrorTitle",
     "syncErrorFallbackMessage",
-    "serviceDateLabel",
   ],
   plans: [
     "title",
@@ -98,8 +50,120 @@ const PAGE_CONTENT_REGISTRY = {
     "coinsuranceLabel",
     "outOfPocketLabel",
     "viewDetailsButton",
+    "syncErrorTitle",
+    "syncErrorFallbackMessage",
     "deletePlanModalTitle",
-    "deletePlanModalConfirmLabel",
+    "deletePlanConfirmLabel",
+  ],
+  profileTabs: [
+    "title",
+    "subtitle",
+    "settingsSectionTitle",
+    "tabProfile",
+    "tabInsurance",
+    "tabBills",
+    "tabNotifications",
+    "tabTheme",
+    "moreSectionTitle",
+    "tabRateReview",
+  ],
+  profile: [
+    "title",
+    "subtitle",
+    "personalInfoSectionTitle",
+    "contactInfoSectionTitle",
+    "logoutButton",
+    "deleteAccountButton",
+  ],
+  profileBills: [
+    "title",
+    "subtitle",
+    "sectionTitle",
+    "autoBillsLabel",
+    "autoBillsDescription",
+    "autoBillsEnabledMessage",
+  ],
+  profileNotifications: [
+    "title",
+    "subtitle",
+    "sectionTitle",
+    "emailTitle",
+    "emailSubtitle",
+    "pushTitle",
+    "pushSubtitle",
+  ],
+  profileTheme: [
+    "title",
+    "subtitle",
+    "sectionTitle",
+    "modeLabel",
+    "modeDescription",
+    "lightLabel",
+    "darkLabel",
+  ],
+  profileReview: [
+    "title",
+    "subtitle",
+    "ratingSectionTitle",
+    "ratingSectionSubtitle",
+    "descriptionPlaceholder",
+    "submitButton",
+    "storeSectionTitle",
+    "storeSectionDescription",
+    "appStoreButton",
+  ],
+  login: [
+    "emailLabel",
+    "emailPlaceholder",
+    "passwordLabel",
+    "passwordPlaceholder",
+    "loginButton",
+    "forgotPasswordLink",
+    "socialDividerText",
+    "signUpButton",
+  ],
+  signup: [
+    "step1Label",
+    "step2Label",
+    "step3Label",
+    "firstNameLabel",
+    "lastNameLabel",
+    "dobLabel",
+    "emailLabel",
+    "phoneLabel",
+    "passwordLabel",
+    "confirmPasswordLabel",
+    "passwordReq1",
+    "passwordReq2",
+    "passwordReq3",
+    "passwordReq4",
+    "passwordReq5",
+    "continueButton",
+    "backButton",
+    "signUpButton",
+    "alreadyHaveAccountLink",
+  ],
+  forgotPassword: [
+    "phoneLabel",
+    "sendCodeButton",
+    "cancelButton",
+    "noPhoneLink",
+  ],
+  verifyCode: [
+    "codeLabel",
+    "approveButton",
+    "cancelButton",
+  ],
+  updatePassword: [
+    "newPasswordLabel",
+    "confirmPasswordLabel",
+    "updateButton",
+    "cancelButton",
+    "passwordReq1",
+    "passwordReq2",
+    "passwordReq3",
+    "passwordReq4",
+    "passwordReq5",
   ],
 };
 
@@ -110,6 +174,19 @@ function isValidContentPatch(pageKey, content) {
   if (keys.length === 0) return false;
   return keys.every((key) => validKeys.includes(key) && typeof content[key] === "string");
 }
+
+// Saved text for every page at once: { pageKey: { key: text } }.
+pageContentRouter.get("/", async (req, res) => {
+  const { data, error } = await supabase.from("page_content").select("page_key, content");
+
+  if (error) {
+    console.error("[pageContent] failed to load page_content:", error.message);
+    return res.status(502).json({ error: "Database query failed", detail: error.message });
+  }
+
+  const known = data.filter((row) => Object.hasOwn(PAGE_CONTENT_REGISTRY, row.page_key));
+  res.json(Object.fromEntries(known.map((row) => [row.page_key, row.content ?? {}])));
+});
 
 pageContentRouter.get("/:pageKey", async (req, res) => {
   const { pageKey } = req.params;
