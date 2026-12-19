@@ -96,10 +96,50 @@ export const api = {
   putPageContent: (pageKey: string, content: Record<string, string>) =>
     request<PageContentResponse>(`/api/page-content/${encodeURIComponent(pageKey)}`, { method: "PUT", body: JSON.stringify({ content }) }),
 
+  getDesign: () => request<DesignResponse>("/api/design"),
+  putDesign: (changes: DesignChanges) => request<Design>("/api/design", { method: "PUT", body: JSON.stringify(changes) }),
+  putDesignDraft: (edits: object | null) => request<{ ok: true }>("/api/design/draft", { method: "PUT", body: JSON.stringify({ edits }) }),
+  getVersions: () => request<DesignVersion[]>("/api/design/history"),
+  getVersion: (id: string) => request<Record<string, unknown>>(`/api/design/history/${encodeURIComponent(id)}`),
+  addVersion: (values: object, note?: string) =>
+    request<{ ok: true }>("/api/design/history", { method: "POST", body: JSON.stringify({ values, note }) }),
+
   getCardStyle: () => request<CardStyleResponse>("/api/card-style"),
   putCardStyle: (mode: "light" | "dark", style: Partial<CardStyleFields>) =>
     request<CardStyleRow>("/api/card-style", { method: "PUT", body: JSON.stringify({ mode, style }) }),
 };
+
+// Edits to one text, box, button, icon or image. Matches ItemEdit in the app's
+// app/Context/Editable.tsx.
+export interface ItemEdit {
+  text?: Record<string, string>; // original wording -> new wording
+  style?: Record<string, string | number>;
+  light?: Record<string, string | number>; // colors, per theme
+  dark?: Record<string, string | number>;
+  hidden?: boolean;
+}
+
+export interface Design {
+  items: Record<string, ItemEdit>;
+  texts: Record<string, string>; // the same, for everywhere the wording is used
+}
+
+// null takes an edit out.
+export interface DesignChanges {
+  items: Record<string, ItemEdit | null>;
+  texts: Record<string, string | null>;
+}
+
+export interface DesignResponse extends Design {
+  available: boolean; // false until the app's server has created the tables
+  draft: Record<string, unknown> | null;
+}
+
+export interface DesignVersion {
+  id: string;
+  note: string | null;
+  created_at: string;
+}
 
 // Shared by the log lists: one batch, optionally searched or failures only.
 export interface ListOptions {

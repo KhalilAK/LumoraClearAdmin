@@ -12,6 +12,7 @@ import { dashboardLayoutRouter } from "./routes/dashboardLayout.js";
 import { pageLayoutRouter } from "./routes/pageLayout.js";
 import { pageContentRouter } from "./routes/pageContent.js";
 import { cardStyleRouter } from "./routes/cardStyle.js";
+import { designRouter } from "./routes/design.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -19,7 +20,7 @@ const isProduction = process.env.NODE_ENV === "production";
 const app = express();
 app.set("trust proxy", 1); // Render sits behind a proxy — needed for secure cookies to work
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" })); // a saved version of the whole design can be large
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
@@ -68,6 +69,7 @@ app.use("/api/dashboard-layout", requireAuth, dashboardLayoutRouter);
 app.use("/api/page-layout", requireAuth, pageLayoutRouter);
 app.use("/api/page-content", requireAuth, pageContentRouter);
 app.use("/api/card-style", requireAuth, cardStyleRouter);
+app.use("/api/design", requireAuth, designRouter);
 
 
 const port = process.env.PORT || 4000;

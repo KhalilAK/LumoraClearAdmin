@@ -1388,6 +1388,39 @@ tbody tr:hover > td {
   gap: 16px 20px;
 }
 
+.number-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.item-head,
+.item-actions,
+.version-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.item-head,
+.version-list li {
+  justify-content: space-between;
+}
+
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-list .meta-text {
+  margin-left: 8px;
+}
+
 .color-field-row {
   display: flex;
   align-items: center;

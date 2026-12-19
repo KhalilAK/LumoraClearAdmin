@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import type { ItemEdit } from "../api/client";
 import { AppSimulator } from "../components/AppSimulator";
 import { ColorField } from "../components/ColorField";
 import { CheckIcon } from "../components/Icons";
 import type { PhoneFrameHandle } from "../components/PhoneFrame";
+import { ItemEditor, type Item, type Where } from "../components/ItemEditor";
 import { ReorderList } from "../components/ReorderList";
 import { Segmented } from "../components/Segmented";
 import { Skeleton } from "../components/Skeleton";
@@ -10,7 +12,7 @@ import { BOX_COLORS, BOX_SLIDERS, COLOR_GROUPS, COLOR_LABELS, DEFAULT_BOX, ORDER
 import { APP_PREVIEW_ORIGIN } from "../config/preview";
 import { useTheme } from "../context/ThemeContext";
 import { darkPalette, lightPalette } from "../theme/colors";
-import { useAppEdits, type Mode, type Value } from "../utils/useAppEdits";
+import { designFrom, recordOf, useAppEdits, type Mode, type Value } from "../utils/useAppEdits";
 
 const DEFAULT_COLORS = { light: lightPalette, dark: darkPalette };
 
@@ -21,13 +23,14 @@ interface Selection {
   backgroundColors: string[];
   card: boolean;
   section: string | null;
+  item?: Item | null; // missing from older versions of the app
 }
 
 // The app itself, next to the settings for whatever was clicked in it. Edits
 // show in the preview right away and reach the real app on Save.
 export function EditPage() {
   const { refetchColors } = useTheme();
-  const { saved, edits, canUndo, saving, justSaved, error, set, undo, discard, save } = useAppEdits();
+  const { canDesign, versions, draftIsCurrent, saveDraft, restore, saved, edits, canUndo, saving, justSaved, error, set, undo, discard, save } = useAppEdits();
   const [mode, setMode] = useState<Mode>("light");
   const [screen, setScreen] = useState<string | null>("dashboard");
   const [clicksEdit, setClicksEdit] = useState(true);
@@ -36,6 +39,9 @@ export function EditPage() {
   const [selection, setSelection] = useState<Selection | null>(null);
   // Wording the app came with, for text that was never customized.
   const [original, setOriginal] = useState<Record<string, string>>({});
+  const [where, setWhere] = useState<Where>("here");
+  const [wording, setWording] = useState<string[]>([]); // all of the app's wording
+  const [wordingQuery, setWordingQuery] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const frameRef = useRef<PhoneFrameHandle>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -43,10 +49,26 @@ export function EditPage() {
   // until it reloads, so they have to be sent again on every change.
   const sentRef = useRef(new Set<string>());
 
-  const read = (path: string): Value | undefined => edits[path] ?? saved?.[path] ?? original[path];
+  const read = (path: string): Value | undefined => (path in edits ? edits[path] : (saved?.[path] ?? original[path])) ?? undefined;
   const text = (path: string) => String(read(path) ?? "");
   const change = (path: string, value: Value) => set({ [path]: value }, original);
   const changeCount = Object.keys(edits).length;
+
+  const getItem = (key: string) => (read(`item/${key}`) ?? {}) as ItemEdit;
+  function setItem(key: string, edit: ItemEdit) {
+    const kept = Object.entries(edit).filter(([, value]) => value !== undefined && (typeof value !== "object" || Object.keys(value).length > 0));
+    change(`item/${key}`, kept.length ? Object.fromEntries(kept) : null);
+  }
+  const getText = (wordingKey: string) => read(`texts/${wordingKey}`) as string | undefined;
+  const setText = (wordingKey: string, value: string) => change(`texts/${wordingKey}`, value === wordingKey ? null : value);
+  function setItemText(key: string, wordingKey: string, value: string) {
+    if (where === "everywhere") return setText(wordingKey, value);
+    const edit = getItem(key);
+    const others = { ...edit.text };
+    delete others[wordingKey];
+    const unchanged = value === (getText(wordingKey) ?? wordingKey);
+    setItem(key, { ...edit, text: unchanged ? others : { ...others, [wordingKey]: value } });
+  }
 
   function post(type: string, data: object) {
     frameRef.current?.postMessage({ type: `LUMORACLEAR_${type}`, ...data }, APP_PREVIEW_ORIGIN);
@@ -55,7 +77,7 @@ export function EditPage() {
   function syncPreview() {
     if (!saved) return;
     const sent = sentRef.current;
-    for (const path of Object.keys(edits)) sent.add(path.startsWith("content/") ? path.split("/").slice(0, 2).join("/") : path.startsWith("order/") ? path : path.split("/")[0]);
+    for (const path of Object.keys(edits)) sent.add(recordOf(path) === "design/live" ? "design" : path.startsWith("content/") ? path.split("/").slice(0, 2).join("/") : path.startsWith("order/") ? path : path.split("/")[0]);
 
     const all = { ...original, ...saved, ...edits };
     const pick = (record: string) =>
@@ -65,6 +87,9 @@ export function EditPage() {
           .map(([path, value]) => [path.slice(record.length + 1), value])
       );
 
+    if (sent.has("design")) {
+      post("PREVIEW_DESIGN", { design: designFrom(Object.fromEntries(Object.entries(all).filter(([, value]) => value !== null))) });
+    }
     for (const record of sent) {
       const [kind, name] = record.split("/");
       if (kind === "content") post("PREVIEW_PAGE_CONTENT", { pageKey: name, content: pick(record) });
@@ -114,6 +139,7 @@ export function EditPage() {
       }
 
       case "LUMORACLEAR_EDIT_SELECT":
+        if (data.item?.key !== selection?.item?.key) setWhere("here");
         setSelection(data);
         // On small screens the settings are below the preview.
         if (data.contentKeys.length !== 1 && panelRef.current && panelRef.current.getBoundingClientRect().top > window.innerHeight * 0.75) {
@@ -121,8 +147,14 @@ export function EditPage() {
         }
         break;
 
+      case "LUMORACLEAR_EDIT_TEXTS":
+        setWording(data.texts);
+        break;
+
       case "LUMORACLEAR_EDIT_TEXT":
-        if (SCREENS[data.pageKey]?.fields.some((f) => f.key === data.contentKey)) {
+        if (data.itemKey) {
+          if (canDesign) setItemText(data.itemKey, data.original, String(data.value));
+        } else if (SCREENS[data.pageKey]?.fields.some((f) => f.key === data.contentKey)) {
           change(`content/${data.pageKey}/${data.contentKey}`, String(data.value));
         }
         break;
@@ -224,7 +256,11 @@ export function EditPage() {
         ...selection.backgroundColors.map((key) => ({ key, kind: "Background" })),
       ].filter((c) => COLOR_LABELS[c.key])
     : [];
-  const nothingToEdit = selectedFields.length === 0 && selectedColors.length === 0 && !selection?.card && !selectedItem;
+  const item = canDesign ? selection?.item : null;
+  const nothingToEdit = !item && selectedFields.length === 0 && selectedColors.length === 0 && !selection?.card && !selectedItem;
+
+  const query = wordingQuery.trim().toLowerCase();
+  const foundWording = query.length < 2 ? null : wording.filter((original) => `${original} ${getText(original) ?? ""}`.toLowerCase().includes(query)).slice(0, 30);
 
   return (
     <div className="page-stack">
@@ -232,7 +268,7 @@ export function EditPage() {
         <div>
           <h1 className="page-title">Edit app</h1>
           <p className="page-subtitle">
-            {canClick ? "Click anything in the preview to change it." : "Changes show in the preview as you make them."} Nothing reaches users until you save.
+            {canClick ? "Click anything in the preview to change it." : "Changes show in the preview as you make them."} Nothing reaches users until you publish.
           </p>
         </div>
       </div>
@@ -278,11 +314,11 @@ export function EditPage() {
         <div className="editor-actions">
           <span role="status" className="meta-text">
             {changeCount > 0 ? (
-              `${changeCount} unsaved ${changeCount === 1 ? "change" : "changes"}`
+              `${changeCount} unpublished ${changeCount === 1 ? "change" : "changes"}${draftIsCurrent ? ", draft saved" : ""}`
             ) : justSaved ? (
               <span className="status status-success">
                 <CheckIcon size={14} />
-                Saved
+                Published
               </span>
             ) : null}
           </span>
@@ -292,8 +328,13 @@ export function EditPage() {
           <button className="btn-secondary" onClick={discard} disabled={changeCount === 0 || saving}>
             Discard
           </button>
+          {canDesign && (
+            <button className="btn-secondary" onClick={saveDraft} disabled={changeCount === 0 || saving || draftIsCurrent}>
+              Save draft
+            </button>
+          )}
           <button className="btn-primary" onClick={saveAll} disabled={changeCount === 0 || saving}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Saving…" : "Publish"}
           </button>
         </div>
       </div>
@@ -330,16 +371,32 @@ export function EditPage() {
                 </p>
               ) : (
                 <div className="field-stack">
-                  {selectedFields.length === 0 && <h2 className="card-title">{selection.card ? "Box" : selectedItem ? "Section" : "Background"}</h2>}
+                  {!item && selectedFields.length === 0 && <h2 className="card-title">{selection.card ? "Box" : selectedItem ? "Section" : "Background"}</h2>}
                   {nothingToEdit && <p className="edit-hint">This part can't be changed here. If a popup is in the way, choose Use app, close it, then go back to Edit.</p>}
                   {selectedFields.length > 0 && textFields(selectedFields, "selected")}
+                  {item && (
+                    <ItemEditor
+                      key={item.key}
+                      item={item}
+                      mode={mode}
+                      showTexts={selectedFields.length === 0}
+                      where={where}
+                      onWhere={setWhere}
+                      getItem={getItem}
+                      setItem={setItem}
+                      getText={getText}
+                      setText={setItemText}
+                      onSelectOuter={() => post("EDIT_SELECT_OUTER", {})}
+                    />
+                  )}
                   {selectedColors.length > 0 && (
-                    <>
+                    <details className="edit-nested" open={!item}>
+                      <summary>App-wide colors used here</summary>
                       <div className="color-grid">
                         {selectedColors.map(({ key, kind }) => colorField(key, `${kind}: ${COLOR_LABELS[key]}`, `selected-${kind}-${key}`))}
                       </div>
-                      <p className="meta-text">Colors change everywhere in the app that uses them.</p>
-                    </>
+                      <p className="meta-text">These change everywhere in the app that uses them.</p>
+                    </details>
                   )}
                   {selectedItem && (
                     <div>
@@ -365,6 +422,31 @@ export function EditPage() {
                 <summary>Text on this screen{config && <span className="meta-text">{config.title}</span>}</summary>
                 {config ? textFields(config.fields, "all") : <p className="edit-hint">This screen has no text to edit.</p>}
               </details>
+              {canClick && canDesign && (
+                <details className="card edit-group" onToggle={(e) => e.currentTarget.open && post("EDIT_LIST_TEXTS", {})}>
+                  <summary>
+                    All wording<span className="meta-text">Including pop-ups and error messages</span>
+                  </summary>
+                  <div className="field-stack">
+                    <input
+                      className="text-input"
+                      type="search"
+                      aria-label="Search wording"
+                      placeholder="Search wording"
+                      value={wordingQuery}
+                      onChange={(e) => setWordingQuery(e.target.value)}
+                    />
+                    {foundWording ? (
+                      foundWording.map((original) => (
+                        <TextField key={original} id={`wording-${original}`} label={original} value={getText(original) ?? original} onChange={(v) => setText(original, v)} />
+                      ))
+                    ) : (
+                      <p className="edit-hint">Type part of a message to find it. Changes apply everywhere it's used.</p>
+                    )}
+                    {foundWording?.length === 0 && <p className="edit-hint">Nothing matches.</p>}
+                  </div>
+                </details>
+              )}
               <details className="card edit-group">
                 <summary>
                   Colors<span className="meta-text">{mode === "light" ? "Light theme" : "Dark theme"}</span>
@@ -388,6 +470,27 @@ export function EditPage() {
                 <details className="card edit-group">
                   <summary>Order on this screen{config && <span className="meta-text">{config.title}</span>}</summary>
                   {orderList()}
+                </details>
+              )}
+              {versions.length > 0 && (
+                <details className="card edit-group">
+                  <summary>
+                    Older versions<span className="meta-text">{versions.length}</span>
+                  </summary>
+                  <p className="edit-hint">Restoring shows that version in the preview. Nothing changes for users until you publish it.</p>
+                  <ul className="version-list">
+                    {versions.map((version, i) => (
+                      <li key={version.id}>
+                        <span>
+                          {new Date(version.created_at).toLocaleString()}
+                          <span className="meta-text">{version.note ?? (i === 0 ? "Live now" : "")}</span>
+                        </span>
+                        <button className="btn-secondary" onClick={() => restore(version.id)} disabled={saving}>
+                          Restore
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </details>
               )}
             </>

@@ -56,7 +56,8 @@ its user, by hash.
 - **Edit** (`/edit`, read/write) — the app itself in a phone frame. Click text,
   a button or a box in it to change its wording, colors, box style or position;
   everything is also listed under All settings. Edits show in the preview right
-  away and are saved together. Clicking in the preview needs
+  away. Save draft keeps them for later, Publish sends them to the app, and Older
+  versions brings an earlier publish back. Clicking in the preview needs
   `app/Context/AdminEditBridge.tsx` in the LumoraClear app; without it, only the
   list works. What can be edited is listed in `frontend/src/config/editor.ts`.
 - **Updates** (`/updates`) — recent commits for each repo, from every branch or
