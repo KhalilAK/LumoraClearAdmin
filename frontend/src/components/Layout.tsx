@@ -1,22 +1,40 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
-import { DatabaseIcon, EditIcon, LogoutIcon, LogsIcon, MoonIcon, SunIcon, UpdatesIcon } from "./Icons";
+import { CloseIcon, DatabaseIcon, EditIcon, HealthIcon, LogoutIcon, LogsIcon, MenuIcon, MoonIcon, SunIcon, UpdatesIcon } from "./Icons";
 import logo from "../assets/logo.png";
 
 const NAV_ITEMS = [
   { to: "/logs", label: "Logs", Icon: LogsIcon },
+  { to: "/health", label: "Health", Icon: HealthIcon },
   { to: "/edit", label: "Edit", Icon: EditIcon },
   { to: "/updates", label: "Updates", Icon: UpdatesIcon },
   { to: "/database", label: "Database", Icon: DatabaseIcon },
 ];
 
-// Desktop: sticky glass header with inline nav tabs.
-// Mobile (≤720px): header keeps brand + theme/logout; nav moves to a fixed
-// bottom tab bar so it's always one thumb-tap away.
+// Wide screens: sticky header with inline nav tabs.
+// Small screens (≤860px): the header keeps the brand and a menu button, which
+// opens the pages, theme switch and log out as one list.
 export function Layout() {
   const { mode, toggleMode } = useTheme();
   const { logout } = useAuth();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
 
   return (
     <div className="page-shell">
@@ -42,26 +60,58 @@ export function Layout() {
             <button className="icon-button" onClick={toggleMode} title="Toggle theme" aria-label="Toggle theme">
               {mode === "dark" ? <SunIcon /> : <MoonIcon />}
             </button>
-            <button className="btn-logout" onClick={() => logout()} title="Log out" aria-label="Log out">
-              <LogoutIcon size={16} />
-              <span className="btn-logout-label">Logout</span>
+            <button className="icon-button" onClick={() => logout()} title="Log out" aria-label="Log out">
+              <LogoutIcon />
             </button>
           </div>
+
+          <button
+            ref={menuButtonRef}
+            className="icon-button menu-button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="main-menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+          >
+            {menuOpen ? <CloseIcon size={22} /> : <MenuIcon size={22} />}
+          </button>
         </div>
+
+        {menuOpen && (
+          <>
+            <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
+            <div className="menu-panel" id="main-menu">
+              <nav aria-label="Main">
+                {NAV_ITEMS.map(({ to, label, Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={({ isActive }) => `menu-item${isActive ? " active" : ""}`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <Icon size={20} />
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+              <div className="menu-extra">
+                <button className="menu-item" onClick={toggleMode}>
+                  {mode === "dark" ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+                  {mode === "dark" ? "Light mode" : "Dark mode"}
+                </button>
+                <button className="menu-item" onClick={() => logout()}>
+                  <LogoutIcon size={20} />
+                  Log out
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </header>
 
       <main className="page-content">
         <Outlet />
       </main>
-
-      <nav className="bottom-nav" aria-label="Main">
-        {NAV_ITEMS.map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => `bottom-nav-item${isActive ? " active" : ""}`}>
-            <Icon size={20} />
-            <span>{label}</span>
-          </NavLink>
-        ))}
-      </nav>
     </div>
   );
 }
