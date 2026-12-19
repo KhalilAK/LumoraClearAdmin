@@ -24,20 +24,20 @@ export const lightPalette = {
 };
 
 export const darkPalette = {
-  background: "#121212",
-  secondaryBackground: "#1e1e1e",
-  boxBackground: "#000000",
-  text: "#f5f5f5",
-  secondaryText: "#6b7280",
-  invertText: "#1a1a1a",
-  tint: "#4dabf5",
-  buttonColor: "#700ee8ff",
-  baseColor: "#bb86fc",
-  error: "#f7abb9ff",
-  errorLightLight: "#c0020250",
-  pending: "#636400ff",
-  paid: "#04db00ff",
-  shadow: "rgba(255,255,255,0.1)",
+  background: "#0e0e13",
+  secondaryBackground: "#0e0e13",
+  boxBackground: "#1a1a22",
+  text: "#f2f2f5",
+  secondaryText: "#9b9ba8",
+  invertText: "#140f22",
+  tint: "#a78bfa",
+  buttonColor: "#7c3aed",
+  baseColor: "#a78bfa",
+  error: "#f87171",
+  errorLightLight: "#f871711f",
+  pending: "#fbbf24",
+  paid: "#34d399",
+  shadow: "rgba(0,0,0,0.5)",
 };
 
 export const radius = {

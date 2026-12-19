@@ -9,12 +9,13 @@ export interface ReorderItem {
 interface ReorderListProps {
   items: ReorderItem[];
   onMove: (from: number, to: number) => void;
+  selectedKey?: string; // highlighted
 }
 
 // Drag-to-reorder list (handle icon, native HTML5 DnD) plus up/down buttons as a
 // touch-friendly fallback — dragging doesn't work well on mobile. Used by any
 // page-layout reorder editor (Dashboard, Profile Tabs, future ones).
-export function ReorderList({ items, onMove }: ReorderListProps) {
+export function ReorderList({ items, onMove, selectedKey }: ReorderListProps) {
   const dragIndexRef = useRef<number | null>(null);
 
   return (
@@ -22,7 +23,7 @@ export function ReorderList({ items, onMove }: ReorderListProps) {
       {items.map((item, index) => (
         <div
           key={item.key}
-          className="reorder-item"
+          className={`reorder-item${item.key === selectedKey ? " selected" : ""}`}
           draggable
           onDragStart={() => {
             dragIndexRef.current = index;

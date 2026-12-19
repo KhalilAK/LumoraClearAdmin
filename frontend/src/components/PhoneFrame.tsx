@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { LoadingIndicator } from "./LoadingIndicator";
 
 export interface PhoneFrameHandle {
@@ -7,25 +7,32 @@ export interface PhoneFrameHandle {
   postMessage: (message: unknown, targetOrigin?: string) => void;
 }
 
+// The size of the phone the app is laid out for. The result is scaled to fit.
+const WIDTH = 375;
+const HEIGHT = 812;
+
 interface PhoneFrameProps {
   src: string;
-  width?: number;
-  height?: number;
   title?: string;
   onLoad?: () => void;
 }
 
-// Renders an iframe inside an iPhone-shaped chrome (notch, home indicator,
-// rounded-corner clipping) — used by the Color Scheme page's "Live App
-// Simulator" to preview the real Expo web app, not just the static mockup.
-// Chrome proportions (notch, radii, bezel) scale off `width` so the frame
-// still looks like a phone at sizes other than the default.
+// The real app in an iframe, inside an iPhone-shaped frame. Takes its width
+// from CSS; the frame's proportions and the app scale along with it.
 export const PhoneFrame = forwardRef<PhoneFrameHandle, PhoneFrameProps>(function PhoneFrame(
-  { src, width = 375, height = 812, title = "App preview", onLoad },
+  { src, title = "App preview", onLoad },
   ref
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
+  const [width, setWidth] = useState(WIDTH);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(() => frameRef.current && setWidth(frameRef.current.offsetWidth));
+    if (frameRef.current) observer.observe(frameRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   useImperativeHandle(ref, () => ({
     postMessage: (message, targetOrigin = "*") => {
@@ -38,23 +45,25 @@ export const PhoneFrame = forwardRef<PhoneFrameHandle, PhoneFrameProps>(function
     onLoad?.();
   }
 
+  const height = (width * HEIGHT) / WIDTH;
   const bezel = Math.round(width * 0.037);
+  const scale = (width - 2 * bezel) / WIDTH;
   const outerRadius = Math.round(width * 0.117);
   const innerRadius = Math.round(width * 0.085);
-  const notchWidth = Math.round(width * 0.32);
-  const notchHeight = Math.round(width * 0.069);
   const indicatorWidth = Math.round(width * 0.32);
   const indicatorHeight = Math.max(3, Math.round(width * 0.011));
 
   return (
-    <div className="phone-frame" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, padding: bezel, borderRadius: outerRadius }}>
-      <div
-        className="phone-frame-notch"
-        style={{ top: bezel, width: notchWidth, height: notchHeight, borderRadius: `0 0 ${Math.round(notchHeight * 0.6)}px ${Math.round(notchHeight * 0.6)}px` }}
-      />
-
+    <div ref={frameRef} className="phone-frame" style={{ aspectRatio: `${WIDTH} / ${HEIGHT}`, padding: bezel, borderRadius: outerRadius }}>
       <div className="phone-frame-screen" style={{ borderRadius: innerRadius }}>
-        <iframe ref={iframeRef} src={src} title={title} className="phone-frame-iframe" onLoad={handleLoad} />
+        <iframe
+          ref={iframeRef}
+          src={src}
+          title={title}
+          className="phone-frame-iframe"
+          style={{ width: WIDTH, height: (height - 2 * bezel) / scale, transform: `scale(${scale})` }}
+          onLoad={handleLoad}
+        />
 
         {!loaded && (
           <div className="phone-frame-loading">

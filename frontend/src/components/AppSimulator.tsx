@@ -22,7 +22,7 @@ export function AppSimulator({ frameRef, reloadKey, onReload, onLoad }: AppSimul
 
   return (
     <div className="simulator">
-      <PhoneFrame ref={frameRef} key={reloadKey} src={APP_PREVIEW_URL} width={320} height={694} onLoad={onLoad} />
+      <PhoneFrame ref={frameRef} key={reloadKey} src={APP_PREVIEW_URL} onLoad={onLoad} />
       <button className="btn-secondary" onClick={onReload}>
         <RefreshIcon size={15} />
         Reload app

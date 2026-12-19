@@ -91,7 +91,8 @@ export const api = {
   putPageLayout: (pageKey: string, order: string[]) =>
     request<PageLayoutResponse>(`/api/page-layout/${encodeURIComponent(pageKey)}`, { method: "PUT", body: JSON.stringify({ order }) }),
 
-  getPageContent: (pageKey: string) => request<PageContentResponse>(`/api/page-content/${encodeURIComponent(pageKey)}`),
+  // Saved text for every screen: { pageKey: { key: text } }.
+  getAllPageContent: () => request<Record<string, Record<string, string>>>("/api/page-content"),
   putPageContent: (pageKey: string, content: Record<string, string>) =>
     request<PageContentResponse>(`/api/page-content/${encodeURIComponent(pageKey)}`, { method: "PUT", body: JSON.stringify({ content }) }),
 

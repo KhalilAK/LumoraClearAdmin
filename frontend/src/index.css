@@ -1279,37 +1279,91 @@ tbody tr:hover > td {
 
 /* ---- editors ---------------------------------------------------------- */
 
-.edit-preview-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  align-items: start;
-  gap: 20px;
-}
-
-.edit-preview-layout > .card:last-child {
+/* Theme, undo and save stay in reach however far the settings scroll. */
+.edit-bar {
   position: sticky;
-  top: calc(var(--header-total) + 20px);
-}
-
-.editor-header {
+  top: calc(var(--header-total) + 8px);
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 16px;
-  min-height: 38px;
-  margin-bottom: 20px;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 -10px 0 var(--background); /* hides what scrolls past above it */
 }
 
-.editor-header-sticky {
+.edit-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.edit-controls .segmented {
+  align-self: center;
+}
+
+.edit-controls .text-input {
+  width: 190px;
+}
+
+.edit-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.edit-preview {
   position: sticky;
-  top: var(--header-total);
-  z-index: 5;
-  margin: -20px -20px 20px;
-  padding: 14px 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  top: calc(var(--header-total) + 84px);
+}
+
+/* Sized so the whole phone fits on screen: its height is 2.17 times its width. */
+.edit-preview .phone-frame {
+  width: clamp(260px, (100vh - var(--header-total) - 206px) / 2.17, 375px);
+}
+
+.edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  scroll-margin-top: calc(var(--header-total) + 84px);
+}
+
+.edit-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.edit-all-title {
+  margin: 12px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.edit-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.edit-panel summary .meta-text {
+  margin-left: 8px;
+  font-weight: 400;
+}
+
+.edit-group[open] > summary,
+.edit-nested[open] > summary {
+  margin-bottom: 18px;
+}
+
+.edit-group > .btn-secondary {
+  margin-top: 20px;
 }
 
 .editor-actions {
@@ -1375,17 +1429,11 @@ tbody tr:hover > td {
   cursor: not-allowed;
 }
 
-.preview-strip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .simulator {
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-width: 260px;
   gap: 16px;
 }
 
@@ -1418,6 +1466,11 @@ tbody tr:hover > td {
   border-color: var(--accent);
 }
 
+.reorder-item.selected {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
 .reorder-handle {
   display: inline-flex;
   color: var(--muted);
@@ -1439,6 +1492,7 @@ tbody tr:hover > td {
 /* ---- phone frame (live app) ------------------------------------------- */
 
 .phone-frame {
+  width: 100%;
   position: relative;
   box-sizing: border-box;
   margin: 0 auto;
@@ -1455,19 +1509,12 @@ tbody tr:hover > td {
 }
 
 .phone-frame-iframe {
-  width: 100%;
-  height: 100%;
+  position: absolute; /* its full size must not stretch the frame */
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
   border: none;
   display: block;
   background: #fff;
-}
-
-.phone-frame-notch {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #141416;
-  z-index: 2;
 }
 
 .phone-frame-home-indicator {
@@ -1611,10 +1658,6 @@ tbody tr:hover > td {
 
   .db-sidebar {
     width: 180px;
-  }
-
-  .edit-preview-layout {
-    grid-template-columns: minmax(0, 1fr) 320px;
   }
 
   .schema-table th,
@@ -1819,12 +1862,36 @@ tbody tr:hover > td {
     grid-template-columns: 1fr;
   }
 
-  .edit-preview-layout {
+  .edit-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .edit-preview-layout > .card:last-child {
+  .edit-preview,
+  .edit-bar {
     position: static;
+  }
+
+  .edit-controls .text-input {
+    width: 100%;
+  }
+
+  /* Undo and Save move to the bottom edge, within thumb reach. */
+  .edit-bar .editor-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 6;
+    justify-content: flex-end;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .edit-bar .editor-actions [role="status"] {
+    flex: 1 1 100%;
+  }
+
+  .edit-layout {
+    padding-bottom: 90px;
   }
 
   /* Prevent iOS zoom-on-focus. */
