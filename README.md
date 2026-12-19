@@ -42,14 +42,26 @@ Log in with an existing LumoraClear account whose `role` is `Admin` or
 
 ## Pages
 
-- **Database** (`/database`, read-only) — pick a table from the sidebar to
-  see its column metadata (type, nullable, FK target) and a paginated view of
-  its live rows. Table list is defined in `backend/src/schema/tables.js`,
-  mirroring `backend/models/*.js` in the main LumoraClear repo — update it by
-  hand if a model changes.
-- **Color Scheme** (`/colors`, read/write) — edit the `theme_colors` table
-  (light/dark) with hex inputs + native color pickers and a live preview,
-  same table the app reads via `GET /theme/colors`.
+Lists load 25 at a time as you scroll. Search runs on the server, over all
+records (the latest 1,000 commits on Updates). Names, emails and phone numbers
+are stored encrypted, so they can't be searched; a full email address does find
+its user, by hash.
+
+- **Logs** (`/logs`) — audit trail grouped by day, with errors and notes shown
+  inline.
+- **Health** (`/health`, read-only) — each API endpoint with its request count,
+  failures, response codes and timing (from `request_stats`), plus a live list
+  of individual requests with status and message (from `request_logs`).
+- **Edit** (`/edit`, read/write) — Colors, Layout, Content and Card style
+  editors, each with a preview. Colors edits the `theme_colors` table, the same
+  one the app reads via `GET /theme/colors`.
+- **Updates** (`/updates`) — recent commits for each repo, from every branch or
+  one at a time. Commits not yet in main are labelled with their branch.
+- **Database** (`/database`, read-only) — pick a table to page through its live
+  records (wide tables wrap into blocks; select one to see it in full) or switch to Columns for type, required,
+  and foreign-key details. Table list is defined in
+  `backend/src/schema/tables.js`, mirroring `backend/models/*.js` in the main
+  LumoraClear repo — update it by hand if a model changes.
 
 ## Deployment (Vercel + Render)
 
