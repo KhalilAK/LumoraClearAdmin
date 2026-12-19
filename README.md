@@ -53,9 +53,12 @@ its user, by hash.
   endpoint with its request count, failures, response codes and timing (from
   `request_stats`). Call log is a live list of individual requests with status
   and message (from `request_logs`); click an endpoint to see only its calls.
-- **Edit** (`/edit`, read/write) — Colors, Layout, Content and Card style
-  editors, each with a preview. Colors edits the `theme_colors` table, the same
-  one the app reads via `GET /theme/colors`.
+- **Edit** (`/edit`, read/write) — the app itself in a phone frame. Click text,
+  a button or a box in it to change its wording, colors, box style or position;
+  everything is also listed under All settings. Edits show in the preview right
+  away and are saved together. Clicking in the preview needs
+  `app/Context/AdminEditBridge.tsx` in the LumoraClear app; without it, only the
+  list works. What can be edited is listed in `frontend/src/config/editor.ts`.
 - **Updates** (`/updates`) — recent commits for each repo, from every branch or
   one at a time. Commits not yet in main are labelled with their branch.
 - **Database** (`/database`, read-only) — pick a table to page through its live
