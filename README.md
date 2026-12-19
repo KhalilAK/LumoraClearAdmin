@@ -49,9 +49,10 @@ its user, by hash.
 
 - **Logs** (`/logs`) — audit trail grouped by day, with errors and notes shown
   inline.
-- **Health** (`/health`, read-only) — each API endpoint with its request count,
-  failures, response codes and timing (from `request_stats`), plus a live list
-  of individual requests with status and message (from `request_logs`).
+- **Health** (`/health`, read-only) — two tabs. Endpoints shows each API
+  endpoint with its request count, failures, response codes and timing (from
+  `request_stats`). Call log is a live list of individual requests with status
+  and message (from `request_logs`); click an endpoint to see only its calls.
 - **Edit** (`/edit`, read/write) — Colors, Layout, Content and Card style
   editors, each with a preview. Colors edits the `theme_colors` table, the same
   one the app reads via `GET /theme/colors`.

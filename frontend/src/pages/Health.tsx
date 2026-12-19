@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError, type EndpointHealth, type HealthRange, type RequestLogRow } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
 import { ListFooter } from "../components/ListFooter";
@@ -16,6 +17,13 @@ const RANGES: { value: HealthRange; label: string; phrase: string }[] = [
   { value: "30d", label: "30 days", phrase: "in the last 30 days" },
 ];
 
+type Tab = "endpoints" | "calls";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "endpoints", label: "Endpoints" },
+  { value: "calls", label: "Call log" },
+];
+
 type Target = { method: string; endpoint: string };
 
 function endpointName(endpoint: string): string {
@@ -26,17 +34,158 @@ function formatMs(ms: number): string {
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
+// Counts up every 15 seconds, but only while the page is being looked at.
+function useRefreshTick() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) setTick((n) => n + 1);
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return [tick, () => setTick((n) => n + 1)] as const;
+}
+
+// The open tab and endpoint live in the address, so refresh and the back
+// button work: /health?tab=calls&method=GET&endpoint=/theme/colors
 export function Health() {
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "calls" ? "calls" : "endpoints";
+  const method = params.get("method");
+  const endpoint = params.get("endpoint");
+
+  function openCalls(target?: Target) {
+    setParams({ tab: "calls", ...target });
+    window.scrollTo({ top: 0 });
+  }
+
+  return (
+    <div className="page-stack">
+      <div className="toolbar-row">
+        <div>
+          <h1 className="page-title">Health</h1>
+          <p className="page-subtitle">
+            {tab === "calls" ? "Every call the app makes, newest first." : "Every endpoint the app calls, and how it responds."}
+          </p>
+        </div>
+        <Segmented label="Health view" options={TABS} value={tab} onChange={(next) => (next === "calls" ? openCalls() : setParams({}))} />
+      </div>
+
+      {tab === "endpoints" ? (
+        <Endpoints onOpen={openCalls} />
+      ) : (
+        <CallLog target={method && endpoint ? { method, endpoint } : null} onShowAll={() => openCalls()} />
+      )}
+    </div>
+  );
+}
+
+function Endpoints({ onOpen }: { onOpen: (target: Target) => void }) {
   const [range, setRange] = useState<HealthRange>("24h");
   const [endpoints, setEndpoints] = useState<EndpointHealth[] | null>(null);
-  const [target, setTarget] = useState<Target | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, refresh] = useRefreshTick();
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getEndpointHealth(range)
+      .then((res) => {
+        if (cancelled) return;
+        setEndpoints(res);
+        setError(null);
+        setUpdatedAt(new Date().toISOString());
+      })
+      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Failed to load endpoints"));
+    return () => {
+      cancelled = true;
+    };
+  }, [range, tick]);
+
+  function changeRange(next: HealthRange) {
+    if (next === range) return;
+    setRange(next);
+    setEndpoints(null); // don't show the old range's numbers under the new one
+  }
+
+  const phrase = RANGES.find((r) => r.value === range)!.phrase;
+
+  return (
+    <>
+      <div className="filter-row">
+        <Segmented label="Time range" options={RANGES} value={range} onChange={changeRange} />
+        <button className="btn-secondary" onClick={refresh}>
+          <RefreshIcon size={15} />
+          Refresh
+        </button>
+        {updatedAt && <span className="meta-text">Updated {formatTime(updatedAt)}. Refreshes every 15 seconds.</span>}
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+      {!endpoints && !error && <LoadingCard />}
+      {endpoints && <Overview endpoints={endpoints} phrase={phrase} />}
+
+      {endpoints && endpoints.length > 0 && (
+        <div className="card card-flush">
+          <table className="log-table">
+            <thead>
+              <tr>
+                <th scope="col">Endpoint</th>
+                <th scope="col">Health</th>
+                <th scope="col">Requests</th>
+                <th scope="col">Failed</th>
+                <th scope="col">Responses</th>
+                <th scope="col">Average</th>
+                <th scope="col">Slowest</th>
+              </tr>
+            </thead>
+            <tbody>
+              {endpoints.map((entry) => (
+                <tr key={`${entry.method} ${entry.endpoint}`}>
+                  <td className="log-action">
+                    <button className="record-open" onClick={() => onOpen({ method: entry.method, endpoint: entry.endpoint })} title="Show its calls">
+                      <span className="method">{entry.method}</span> {endpointName(entry.endpoint)}
+                    </button>
+                  </td>
+                  <td className="log-result">
+                    <HealthBadge entry={entry} />
+                  </td>
+                  <td data-label="Requests" className="num">
+                    {entry.requests.toLocaleString()}
+                  </td>
+                  <td data-label="Failed" className="num">
+                    {entry.failures.toLocaleString()}
+                  </td>
+                  <td data-label="Responses" className="num log-message">
+                    {Object.entries(entry.statuses).map(([status, count]) => (
+                      <span key={status} className="response-count">
+                        {count.toLocaleString()} × {status} {statusText(Number(status))}
+                      </span>
+                    ))}
+                  </td>
+                  <td data-label="Average" className="num">
+                    {formatMs(entry.totalMs / Math.max(1, entry.requests))}
+                  </td>
+                  <td data-label="Slowest" className="num">
+                    {formatMs(entry.maxMs)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+function CallLog({ target, onShowAll }: { target: Target | null; onShowAll: () => void }) {
   const [show, setShow] = useState<"all" | "failed">("all");
   const [search, setSearch] = useState("");
   const [paused, setPaused] = useState(false);
-  const requestsRef = useRef<HTMLElement>(null);
-  const [tick, setTick] = useState(0);
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [endpointsError, setEndpointsError] = useState<string | null>(null);
+  const [tick] = useRefreshTick();
+  const topRef = useRef<HTMLDivElement>(null);
 
   const list = useInfiniteList<RequestLogRow>(
     JSON.stringify([target, show, search]),
@@ -47,35 +196,11 @@ export function Health() {
     (row) => row.id
   );
 
-  // Keeps itself current, but only while the tab is actually being looked at.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden) setTick((n) => n + 1);
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getEndpointHealth(range)
-      .then((res) => {
-        if (cancelled) return;
-        setEndpoints(res);
-        setEndpointsError(null);
-        setUpdatedAt(new Date().toISOString());
-      })
-      .catch((err) => !cancelled && setEndpointsError(err instanceof ApiError ? err.message : "Failed to load endpoints"));
-    return () => {
-      cancelled = true;
-    };
-  }, [range, tick]);
-
-  // Keep the request list live while its start is on screen. Once someone has
-  // scrolled into it, leave it alone so rows don't move while they read.
+  // Stay live while the newest calls are on screen. Once someone has scrolled
+  // down, leave the list alone so rows don't move while they read.
   useEffect(() => {
     if (tick === 0) return;
-    const reading = (requestsRef.current?.getBoundingClientRect().top ?? 0) < 0;
+    const reading = (topRef.current?.getBoundingClientRect().top ?? 0) < 0;
     setPaused(reading);
     if (!reading && !list.loading) list.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,146 +209,53 @@ export function Health() {
   function showNewest() {
     setPaused(false);
     list.refresh();
-    requestsRef.current?.scrollIntoView();
+    window.scrollTo({ top: 0 });
   }
-
-  function changeRange(next: HealthRange) {
-    if (next === range) return;
-    setRange(next);
-    setEndpoints(null); // don't show the old range's numbers under the new one
-  }
-
-  function openEndpoint(entry: EndpointHealth) {
-    setTarget({ method: entry.method, endpoint: entry.endpoint });
-    setShow("all");
-    requestsRef.current?.scrollIntoView();
-  }
-
-  const phrase = RANGES.find((r) => r.value === range)!.phrase;
 
   return (
-    <div className="page-stack">
-      <div className="toolbar-row">
-        <div>
-          <h1 className="page-title">Health</h1>
-          <p className="page-subtitle">
-            {updatedAt ? `Updated ${formatTime(updatedAt)}. Refreshes every 15 seconds.` : "Every endpoint the app calls, and how it responds."}
-          </p>
-        </div>
-        <div className="db-actions">
-          <Segmented label="Time range" options={RANGES} value={range} onChange={changeRange} />
-          <button className="btn-secondary" onClick={() => setTick((n) => n + 1)}>
-            <RefreshIcon size={15} />
-            Refresh
-          </button>
-        </div>
+    <>
+      <div className="filter-row" ref={topRef}>
+        <SearchBox label="Search calls" hint="endpoint, status or message" onSearch={setSearch} />
+        <Segmented
+          label="Which calls"
+          options={[
+            { value: "all", label: "All" },
+            { value: "failed", label: "Failed only" },
+          ]}
+          value={show}
+          onChange={setShow}
+        />
       </div>
 
-      {endpointsError && <div className="error-banner">{endpointsError}</div>}
-      {!endpoints && !endpointsError && <LoadingCard />}
-      {endpoints && <Overview endpoints={endpoints} phrase={phrase} />}
-
-      {endpoints && endpoints.length > 0 && (
-        <section className="page-section">
-          <h2 className="section-title">Endpoints</h2>
-          <div className="card card-flush">
-            <table className="log-table">
-              <thead>
-                <tr>
-                  <th scope="col">Endpoint</th>
-                  <th scope="col">Health</th>
-                  <th scope="col">Requests</th>
-                  <th scope="col">Failed</th>
-                  <th scope="col">Responses</th>
-                  <th scope="col">Average</th>
-                  <th scope="col">Slowest</th>
-                </tr>
-              </thead>
-              <tbody>
-                {endpoints.map((entry) => (
-                  <tr key={`${entry.method} ${entry.endpoint}`}>
-                    <td className="log-action">
-                      <button className="record-open" onClick={() => openEndpoint(entry)} title="Show its requests">
-                        <span className="method">{entry.method}</span> {endpointName(entry.endpoint)}
-                      </button>
-                    </td>
-                    <td className="log-result">
-                      <HealthBadge entry={entry} />
-                    </td>
-                    <td data-label="Requests" className="num">
-                      {entry.requests.toLocaleString()}
-                    </td>
-                    <td data-label="Failed" className="num">
-                      {entry.failures.toLocaleString()}
-                    </td>
-                    <td data-label="Responses" className="num log-message">
-                      {Object.entries(entry.statuses).map(([status, count]) => (
-                        <span key={status} className="response-count">
-                          {count.toLocaleString()} × {status} {statusText(Number(status))}
-                        </span>
-                      ))}
-                    </td>
-                    <td data-label="Average" className="num">
-                      {formatMs(entry.totalMs / Math.max(1, entry.requests))}
-                    </td>
-                    <td data-label="Slowest" className="num">
-                      {formatMs(entry.maxMs)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+      {target && (
+        <p className="page-subtitle">
+          Only {target.method} {endpointName(target.endpoint)}.{" "}
+          <button className="record-open" onClick={onShowAll}>
+            Show all endpoints
+          </button>
+        </p>
       )}
 
-      <section className="page-section" id="requests" ref={requestsRef}>
-        <div className="toolbar-row">
-          <div>
-            <h2 className="section-title">Recent requests</h2>
-            {target && (
-              <p className="page-subtitle">
-                Only {target.method} {endpointName(target.endpoint)}.{" "}
-                <button className="record-open" onClick={() => setTarget(null)}>
-                  Show all endpoints
-                </button>
-              </p>
-            )}
-          </div>
-          <Segmented
-            label="Which requests"
-            options={[
-              { value: "all", label: "All" },
-              { value: "failed", label: "Failed only" },
-            ]}
-            value={show}
-            onChange={setShow}
-          />
+      {!list.rows && list.error && <div className="error-banner">{list.error}</div>}
+      {!list.rows && !list.error && <LoadingCard />}
+      {list.rows && (
+        <div className="card card-flush" aria-busy={list.loading}>
+          {list.rows.length === 0 ? (
+            <p className="empty-state">
+              {search ? `Nothing matches "${search}".` : show === "failed" ? "No failed calls." : "No calls recorded yet."}
+            </p>
+          ) : (
+            <RequestTable rows={list.rows} />
+          )}
+          <ListFooter list={list} />
         </div>
-
-        <SearchBox label="Search requests" hint="endpoint, status or message" onSearch={setSearch} />
-
-        {!list.rows && list.error && <div className="error-banner">{list.error}</div>}
-        {!list.rows && !list.error && <LoadingCard />}
-        {list.rows && (
-          <div className="card card-flush" aria-busy={list.loading}>
-            {list.rows.length === 0 ? (
-              <p className="empty-state">
-                {search ? `Nothing matches "${search}".` : show === "failed" ? "No failed requests." : "No requests recorded yet."}
-              </p>
-            ) : (
-              <RequestTable rows={list.rows} />
-            )}
-            <ListFooter list={list} />
-          </div>
-        )}
-        {paused && (
-          <button className="btn-primary show-newest" onClick={showNewest}>
-            Show newest
-          </button>
-        )}
-      </section>
-    </div>
+      )}
+      {paused && (
+        <button className="btn-primary show-newest" onClick={showNewest}>
+          Show newest
+        </button>
+      )}
+    </>
   );
 }
 

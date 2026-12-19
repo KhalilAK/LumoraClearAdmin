@@ -726,21 +726,6 @@ tbody tr:hover > td {
 
 /* ---- health ----------------------------------------------------------- */
 
-.page-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
-  scroll-margin-top: calc(var(--header-total) + 8px);
-}
-
-.section-title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 .overview {
   display: flex;
   align-items: center;
