@@ -5,6 +5,8 @@ export interface PhoneFrameHandle {
   // Forwards to the embedded iframe's contentWindow.postMessage, so the page
   // holding a ref doesn't need to know the iframe exists underneath.
   postMessage: (message: unknown, targetOrigin?: string) => void;
+  // Whether a message came from this iframe, not one replaced by a reload.
+  isSource: (event: MessageEvent) => boolean;
 }
 
 // The size of the phone the app is laid out for. The result is scaled to fit.
@@ -38,6 +40,7 @@ export const PhoneFrame = forwardRef<PhoneFrameHandle, PhoneFrameProps>(function
     postMessage: (message, targetOrigin = "*") => {
       iframeRef.current?.contentWindow?.postMessage(message, targetOrigin);
     },
+    isSource: (event) => event.source !== null && event.source === iframeRef.current?.contentWindow,
   }));
 
   function handleLoad() {

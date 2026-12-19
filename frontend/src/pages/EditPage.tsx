@@ -48,6 +48,12 @@ export function EditPage() {
   // Records the preview has been sent. It ignores the saved version of those
   // until it reloads, so they have to be sent again on every change.
   const sentRef = useRef(new Set<string>());
+  // Sending colors also switches the app's theme, and the app reports every
+  // switch back. So they're only sent when they changed or a switch is wanted;
+  // answering each report would flip the theme back and forth forever.
+  const sentColorsRef = useRef<Partial<Record<Mode, string>>>({});
+  const switchThemeRef = useRef(false);
+  const appStartedRef = useRef(false);
 
   const read = (path: string): Value | undefined => (path in edits ? edits[path] : (saved?.[path] ?? original[path])) ?? undefined;
   const text = (path: string) => String(read(path) ?? "");
@@ -96,11 +102,18 @@ export function EditPage() {
       if (record === "order/dashboard") post("PREVIEW_DASHBOARD_LAYOUT", { order: all[record] });
       else if (kind === "order") post("PREVIEW_PAGE_LAYOUT", { pageKey: name, order: all[record] });
     }
-    // The app switches to whichever theme it was sent last.
-    const modes: Mode[] = mode === "light" ? ["dark", "light"] : ["light", "dark"];
-    for (const m of modes) {
-      if (sent.has("colors")) post("PREVIEW_THEME", { mode: m, colors: pick(`colors/${m}`) });
-      if (sent.has("box")) post("PREVIEW_CARD_STYLE", { mode: m, style: pick(`box/${m}`) });
+    if (sent.has("box")) {
+      for (const m of ["light", "dark"]) post("PREVIEW_CARD_STYLE", { mode: m, style: pick(`box/${m}`) });
+    }
+    // Only the theme being viewed. The other is sent when it's switched to.
+    if (sent.has("colors")) {
+      const colors = pick(`colors/${mode}`);
+      const key = JSON.stringify(colors);
+      if (switchThemeRef.current || sentColorsRef.current[mode] !== key) {
+        switchThemeRef.current = false;
+        sentColorsRef.current[mode] = key;
+        post("PREVIEW_THEME", { mode, colors });
+      }
     }
   }
 
@@ -112,7 +125,7 @@ export function EditPage() {
 
   const onMessage = useRef<(event: MessageEvent) => void>(() => {});
   onMessage.current = (event) => {
-    if (!APP_PREVIEW_ORIGIN || event.origin !== APP_PREVIEW_ORIGIN) return;
+    if (!APP_PREVIEW_ORIGIN || event.origin !== APP_PREVIEW_ORIGIN || !frameRef.current?.isSource(event)) return;
     const data = event.data;
     switch (data?.type) {
       // Sent by every version of the app.
@@ -131,9 +144,19 @@ export function EditPage() {
           const texts = Object.entries(data.content as Record<string, string>);
           setOriginal((prev) => ({ ...prev, ...Object.fromEntries(texts.map(([key, value]) => [`content/${data.pageKey}/${key}`, value])) }));
         }
-        // The theme can also be switched inside the app while using it normally.
-        if (!clicksEdit && !data.editing) setMode(data.theme);
-        else if (data.theme !== mode) sentRef.current.add("colors");
+        const starting = !appStartedRef.current;
+        appStartedRef.current = true;
+        if (starting) sentColorsRef.current = {}; // it may have missed what was sent while loading
+        if (data.theme !== mode) {
+          // Switched inside the app while using it normally: follow it. The
+          // preview is updated once the new mode is set.
+          if (!clicksEdit && !data.editing && !(starting && sentRef.current.has("colors"))) {
+            setMode(data.theme);
+            break;
+          }
+          sentRef.current.add("colors");
+          switchThemeRef.current = true;
+        }
         syncPreview();
         break;
       }
@@ -168,6 +191,7 @@ export function EditPage() {
 
   function switchMode(next: Mode) {
     sentRef.current.add("colors"); // the app only changes theme along with colors
+    switchThemeRef.current = true;
     setMode(next);
   }
 
@@ -347,10 +371,14 @@ export function EditPage() {
             frameRef={frameRef}
             reloadKey={reloadKey}
             onReload={() => {
+              appStartedRef.current = false;
               setSelection(null);
               setReloadKey((k) => k + 1);
             }}
-            onLoad={syncPreview}
+            onLoad={() => {
+              sentColorsRef.current = {};
+              syncPreview();
+            }}
           />
         </section>
 
