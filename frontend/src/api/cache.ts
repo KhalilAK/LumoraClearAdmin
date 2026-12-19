@@ -40,6 +40,11 @@ export function prefetch<T>(key: string, load: () => Promise<T>): void {
   else setTimeout(run, 200);
 }
 
+// Forget every entry whose key starts with `prefix`, so the next read is live.
+export function invalidate(prefix: string): void {
+  for (const key of store.keys()) if (key.startsWith(prefix)) store.delete(key);
+}
+
 export function isCached(key: string): boolean {
   const hit = store.get(key);
   return !!hit && Date.now() - hit.at < TTL_MS;

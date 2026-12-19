@@ -4,7 +4,7 @@
 // calling the backend's own domain directly makes it a cross-site cookie,
 // which iOS Safari/Chrome (both WebKit) block by default (this is what broke
 // mobile login). Only set VITE_API_BASE_URL to bypass the proxy on purpose.
-import { cached, prefetch } from "./cache";
+import { cached, invalidate, prefetch } from "./cache";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -38,12 +38,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const tableRowsKey = (key: string, limit: number, offset: number) => `rows:${key}:${limit}:${offset}`;
-const fetchTableRows = (key: string, limit: number, offset: number) =>
-  request<TableRowsResponse>(`/api/tables/${encodeURIComponent(key)}/rows?limit=${limit}&offset=${offset}`);
-const fetchLogs = (limit: number, offset: number) => request<LogsResponse>(`/api/logs?limit=${limit}&offset=${offset}`);
-const fetchUpdates = (repoKey: string, page: number, perPage: number) =>
-  request<UpdatesResponse>(`/api/logs/updates/${encodeURIComponent(repoKey)}?page=${page}&per_page=${perPage}`);
+// "?a=1&b=2", leaving out anything empty.
+function queryString(params: Record<string, string | number | boolean | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) if (value) query.set(name, String(value));
+  return `?${query}`;
+}
+
+const tableRowsPath = (key: string, q: string, limit: number, offset: number) =>
+  `/api/tables/${encodeURIComponent(key)}/rows${queryString({ q, limit, offset })}`;
+const logsPath = (options: ListOptions) => `/api/logs${queryString({ ...options })}`;
+const updatesPath = (repoKey: string, branch: string, q: string, page: number, perPage: number) =>
+  `/api/logs/updates/${encodeURIComponent(repoKey)}${queryString({ branch, q, page, per_page: perPage })}`;
+
+// Cached reads are stored under their own path.
+const cachedGet = <T>(path: string) => cached(path, () => request<T>(path));
+const prefetchGet = (path: string) => prefetch(path, () => request(path));
 
 export const api = {
   login: (email: string, password: string) =>
@@ -52,20 +62,27 @@ export const api = {
   me: () => request<{ authenticated: boolean; role?: string }>("/api/auth/me"),
 
   listTables: () => request<TableMeta[]>("/api/tables"),
-  getTableRows: (key: string, limit: number, offset: number) => cached(tableRowsKey(key, limit, offset), () => fetchTableRows(key, limit, offset)),
-  prefetchTableRows: (key: string, limit: number, offset: number) => prefetch(tableRowsKey(key, limit, offset), () => fetchTableRows(key, limit, offset)),
+  getTableRows: (key: string, q: string, limit: number, offset: number) =>
+    cachedGet<TableRowsResponse>(tableRowsPath(key, q, limit, offset)),
+  prefetchTableRows: (key: string, q: string, limit: number, offset: number) => prefetchGet(tableRowsPath(key, q, limit, offset)),
+  forgetTableRows: (key: string) => invalidate(`/api/tables/${encodeURIComponent(key)}/`),
 
   getThemeColors: () => request<ThemeColorsResponse>("/api/theme/colors"),
   putThemeColors: (mode: "light" | "dark", colors: Record<string, string>) =>
     request<Record<string, unknown>>("/api/theme/colors", { method: "PUT", body: JSON.stringify({ mode, colors }) }),
 
-  getLogs: (limit: number, offset: number) => cached(`logs:${limit}:${offset}`, () => fetchLogs(limit, offset)),
-  prefetchLogs: (limit: number, offset: number) => prefetch(`logs:${limit}:${offset}`, () => fetchLogs(limit, offset)),
+  getLogs: (options: ListOptions) => cachedGet<LogsResponse>(logsPath(options)),
+  prefetchLogs: (options: ListOptions) => prefetchGet(logsPath(options)),
+  getEndpointHealth: (range: HealthRange) => request<EndpointHealth[]>(`/api/monitor/endpoints?range=${range}`),
+  getRequestLogs: (options: ListOptions & { method?: string; endpoint?: string }) =>
+    request<RequestLogsResponse>(`/api/monitor/requests${queryString({ ...options })}`),
   getRepos: () => request<RepoOption[]>("/api/logs/repos"),
-  getUpdates: (repoKey: string, page: number, perPage: number) =>
-    cached(`updates:${repoKey}:${page}:${perPage}`, () => fetchUpdates(repoKey, page, perPage)),
-  prefetchUpdates: (repoKey: string, page: number, perPage: number) =>
-    prefetch(`updates:${repoKey}:${page}:${perPage}`, () => fetchUpdates(repoKey, page, perPage)),
+  getBranches: (repoKey: string) => cachedGet<string[]>(`/api/logs/updates/${encodeURIComponent(repoKey)}/branches`),
+  // An empty branch means all of them.
+  getUpdates: (repoKey: string, branch: string, q: string, page: number, perPage: number) =>
+    cachedGet<UpdatesResponse>(updatesPath(repoKey, branch, q, page, perPage)),
+  prefetchUpdates: (repoKey: string, branch: string, q: string, page: number, perPage: number) =>
+    prefetchGet(updatesPath(repoKey, branch, q, page, perPage)),
   getDashboardLayout: () => request<DashboardLayoutResponse>("/api/dashboard-layout"),
   putDashboardLayout: (order: string[]) =>
     request<DashboardLayoutResponse>("/api/dashboard-layout", { method: "PUT", body: JSON.stringify({ order }) }),
@@ -83,6 +100,14 @@ export const api = {
     request<CardStyleRow>("/api/card-style", { method: "PUT", body: JSON.stringify({ mode, style }) }),
 };
 
+// Shared by the log lists: one batch, optionally searched or failures only.
+export interface ListOptions {
+  limit: number;
+  offset: number;
+  q?: string;
+  failed?: boolean;
+}
+
 export interface ColumnMeta {
   name: string;
   type: string;
@@ -93,6 +118,7 @@ export interface ColumnMeta {
 
 export interface TableMeta {
   key: string;
+  group?: string;
   tableName: string;
   displayName: string;
   primaryKey: string;
@@ -132,11 +158,11 @@ export interface ThemeColorsResponse {
 }
 
 export interface AuditLogRow {
-  id: number;
-  user_id: number | null;
+  id: string;
+  user_id: string | null;
   action: string;
   target_type: string | null;
-  target_id: number | null;
+  target_id: string | null;
   ip_address: string | null;
   user_agent: string | null;
   success: boolean;
@@ -147,6 +173,41 @@ export interface AuditLogRow {
 
 export interface LogsResponse {
   rows: AuditLogRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type HealthRange = "24h" | "7d" | "30d";
+
+export interface EndpointHealth {
+  method: string;
+  endpoint: string;
+  requests: number;
+  failures: number;
+  serverErrors: number;
+  totalMs: number;
+  maxMs: number;
+  statuses: Record<string, number>;
+}
+
+export interface RequestLogRow {
+  id: string;
+  created_at: string;
+  method: string;
+  endpoint: string;
+  status: number;
+  failed: boolean;
+  duration_ms: number;
+  user_message: string | null;
+  error_type: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  error_location: string | null;
+}
+
+export interface RequestLogsResponse {
+  rows: RequestLogRow[];
   total: number;
   limit: number;
   offset: number;
@@ -166,6 +227,7 @@ export interface CommitUpdate {
   avatar: string | null;
   date: string;
   url: string;
+  unmergedBranches?: string[]; // branches it is on while not yet in main
 }
 
 export interface UpdatesResponse {
