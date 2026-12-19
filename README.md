@@ -55,7 +55,9 @@ its user, by hash.
   and message (from `request_logs`); click an endpoint to see only its calls.
 - **Edit** (`/edit`, read/write) — the app itself in a phone frame. Click text,
   a button or a box in it to change its wording, colors, box style or position;
-  everything is also listed under All settings. Edits show in the preview right
+  everything is also listed under All settings. Click an icon, logo or picture
+  to swap it for another icon or an upload (stored in `app_image`, loaded by the
+  app from its own server). Edits show in the preview right
   away. Save draft keeps them for later, Publish sends them to the app, and Older
   versions brings an earlier publish back. Clicking in the preview needs
   `app/Context/AdminEditBridge.tsx` in the LumoraClear app; without it, only the

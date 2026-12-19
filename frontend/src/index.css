@@ -1336,6 +1336,69 @@ tbody tr:hover > td {
   scroll-margin-top: calc(var(--header-total) + 84px);
 }
 
+/* Icons and uploads to choose from */
+.pick-grid {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.pick-icons {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+
+.pick-images {
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+}
+
+.pick {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Grey, so both white and black logos can be seen. */
+.pick-images .pick {
+  height: 64px;
+  background: #9ca3af;
+}
+
+.pick:hover {
+  border-color: var(--border-strong);
+}
+
+.pick[aria-pressed="true"] {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--accent-text);
+}
+
+.pick img {
+  max-width: 100%;
+  max-height: 54px;
+  object-fit: contain;
+}
+
+.feather {
+  font-family: Feather;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 .edit-hint {
   margin: 0;
   color: var(--muted);

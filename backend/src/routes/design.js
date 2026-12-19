@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router } from "express";
 import { supabase } from "../db.js";
 
@@ -14,9 +14,12 @@ const COLOR_RE = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([\d\s.,%]{5,
 const MAX_TEXT = 2000;
 const MAX_ENTRIES = 5000;
 const KEEP_VERSIONS = 50;
+const ICON_RE = /^[a-z0-9-]{1,40}$/;
+const IMAGE_RE = /^[0-9a-f]{32}$/;
+const MAX_IMAGE_BYTES = 1_000_000;
 
 const sides = (name, min, max) => Object.fromEntries(["Top", "Right", "Bottom", "Left"].map((side) => [name + side, [min, max]]));
-const NUMBERS = { fontSize: [8, 72], borderRadius: [0, 200], borderWidth: [0, 20], opacity: [0.1, 1], ...sides("padding", 0, 200), ...sides("margin", -100, 200) };
+const NUMBERS = { fontSize: [8, 72], borderRadius: [0, 200], borderWidth: [0, 20], opacity: [0.1, 1], width: [8, 600], height: [8, 600], ...sides("padding", 0, 200), ...sides("margin", -100, 200) };
 const CHOICES = { fontWeight: ["400", "500", "600", "700", "800"], textAlign: ["left", "center", "right"] };
 const COLORS = ["color", "backgroundColor", "borderColor"];
 
@@ -36,7 +39,13 @@ const PARTS = {
   light: isColors,
   dark: isColors,
   hidden: (value) => typeof value === "boolean",
+  // { <original icon, or "image">: { icon: name } or { image: id } }
+  swap: (value) => every(value, (from, v) => ICON_RE.test(from) && isSwap(v)),
 };
+const isSwap = (value) =>
+  isObject(value) &&
+  Object.keys(value).length === 1 &&
+  ((typeof value.icon === "string" && ICON_RE.test(value.icon)) || (typeof value.image === "string" && IMAGE_RE.test(value.image)));
 const isItem = (value) => every(value, (part, v) => Object.hasOwn(PARTS, part) && PARTS[part](v));
 
 // Sets each changed entry; null takes it out.
@@ -97,6 +106,50 @@ designRouter.put("/draft", async (req, res) => {
   const { error } = await saveRow("draft", { edits });
   if (error) return fail(res, "save the draft", error);
   res.json({ ok: true });
+});
+
+// What a file really is, from its first bytes.
+function imageType(bytes) {
+  if (bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a") return "image/png";
+  if (bytes.subarray(0, 3).toString("hex") === "ffd8ff") return "image/jpeg";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
+}
+
+// Uploaded pictures. The app loads them from its own server (/app-image/:id),
+// so anyone can see one who knows its ID, even before it's published.
+designRouter.post("/images", async (req, res) => {
+  const { data, width, height } = req.body || {};
+  const isSide = (n) => Number.isInteger(n) && n > 0 && n <= 4096;
+  const bytes = typeof data === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(data) ? Buffer.from(data, "base64") : null;
+  const mime = bytes && imageType(bytes);
+  if (!mime || !isSide(width) || !isSide(height)) return res.status(400).json({ error: "Use a PNG, JPEG, WebP or SVG picture" });
+  if (bytes.length > MAX_IMAGE_BYTES) return res.status(400).json({ error: "That picture is too big" });
+
+  const id = createHash("sha256").update(bytes).digest("hex").slice(0, 32);
+  // Uploading the same picture again moves it to the front of the list.
+  const row = { id, mime, data: bytes.toString("base64"), width, height, created_at: new Date().toISOString() };
+  const { error } = await supabase.from("app_image").upsert(row, { onConflict: "id" });
+  if (error) return fail(res, "save the picture", error);
+  res.status(201).json({ id, width, height });
+});
+
+designRouter.get("/images", async (req, res) => {
+  const { data, error } = await supabase.from("app_image").select("id, width, height").order("created_at", { ascending: false }).limit(60);
+  if (error && isMissingTable(error)) return res.json([]);
+  if (error) return fail(res, "load the pictures", error);
+  res.json(data);
+});
+
+designRouter.get("/images/:id", async (req, res) => {
+  if (!IMAGE_RE.test(req.params.id)) return res.status(404).json({ error: "Picture not found" });
+  const { data, error } = await supabase.from("app_image").select("data").eq("id", req.params.id).maybeSingle();
+  if (error) return fail(res, "load the picture", error);
+  const bytes = data && Buffer.from(data.data, "base64");
+  const mime = bytes && imageType(bytes);
+  if (!mime) return res.status(404).json({ error: "Picture not found" });
+  res.set({ "Content-Type": mime, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  res.send(bytes);
 });
 
 designRouter.get("/history", async (req, res) => {

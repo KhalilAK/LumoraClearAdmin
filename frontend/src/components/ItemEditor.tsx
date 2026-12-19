@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { ItemEdit } from "../api/client";
+import type { ItemEdit, Swap } from "../api/client";
 import type { Mode } from "../utils/useAppEdits";
 import { ColorField } from "./ColorField";
 import { Segmented } from "./Segmented";
+import { SwapPicker } from "./SwapPicker";
 
 // Any text, box, button, icon or image clicked in the preview. Sent by the
 // app's AdminEditBridge.tsx; `style` is how it looks right now.
@@ -10,6 +11,7 @@ export interface Item {
   key: string;
   kind: "text" | "box" | "gradient" | "image" | "icon" | "input";
   texts: string[]; // the original wording
+  from?: string; // set when it can be swapped: the original icon's name, or "image"
   canHide: boolean;
   hasOuter: boolean;
   style: Record<string, string | number>;
@@ -93,6 +95,26 @@ export function ItemEditor({ item, mode, showTexts, where, onWhere, getItem, set
     </div>
   );
 
+  const { from } = item;
+  const swap = from ? ((where === "here" ? getItem(item.key).swap?.[from] : undefined) ?? getItem(base).swap?.[from]) : undefined;
+  const isPicture = swap ? !!swap.image : item.kind === "image";
+  // Pictures show in their own colors, unless the app or an edit gives them one.
+  const ownColor = look(mode, "color");
+  const tinted = !!from && (ownColor !== undefined || (!swap && !!item.style.color));
+  const withoutColor = (colors: ItemEdit["light"]) => Object.fromEntries(Object.entries(colors ?? {}).filter(([name]) => name !== "color"));
+  const setOneColor = (value: string | null) =>
+    setItem(target, {
+      ...edit,
+      light: value ? { ...edit.light, color: value } : withoutColor(edit.light),
+      dark: value ? { ...edit.dark, color: value } : withoutColor(edit.dark),
+    });
+  function setSwap(next: Swap | null) {
+    const { [from!]: _old, ...others } = edit.swap ?? {};
+    const changed = { ...edit, swap: next ? { ...others, [from!]: next } : others };
+    // A color picked for the last icon would hide the new picture's own colors.
+    setItem(target, next?.image ? { ...changed, light: withoutColor(edit.light), dark: withoutColor(edit.dark) } : changed);
+  }
+
   const words = item.kind === "text" || item.kind === "input";
   const boxy = item.kind === "box" || item.kind === "gradient" || item.kind === "input";
   const align = String(look("style", "textAlign") ?? item.style.textAlign).replace("start", "left").replace("end", "right");
@@ -119,6 +141,11 @@ export function ItemEditor({ item, mode, showTexts, where, onWhere, getItem, set
           ]}
         />
       )}
+      {from && item.kind === "icon" && shared && where === "everywhere" && (
+        <p className="meta-text">A new icon or picture replaces this icon all over the app. Size and color change every icon.</p>
+      )}
+
+      {from && <SwapPicker from={from} swap={swap} onChange={setSwap} />}
 
       {showTexts &&
         item.texts.map((original, i) => {
@@ -149,13 +176,22 @@ export function ItemEditor({ item, mode, showTexts, where, onWhere, getItem, set
       )}
 
       <div className="color-grid">
-        {(words || item.kind === "icon") && color("color", "Color")}
+        {(words || (item.kind === "icon" && !isPicture) || (item.kind === "image" && from && !isPicture) || (isPicture && tinted)) && color("color", "Color")}
         {boxy && color("backgroundColor", "Background")}
         {boxy && color("borderColor", "Border color")}
       </div>
 
+      {from && isPicture && (swap || !item.style.color) && (
+        <label className="check-row">
+          <input type="checkbox" checked={tinted} onChange={(e) => setOneColor(e.target.checked ? toHex(String(item.style.color || "#3b82f6")) : null)} />
+          Show it in one color
+        </label>
+      )}
+
       {(boxy || item.kind === "image") && (
         <div className="number-grid">
+          {from === "image" && number("width", "Width", 8, 600)}
+          {from === "image" && number("height", "Height", 8, 600)}
           {number("borderRadius", "Rounded corners", 0, 200)}
           {number("borderWidth", "Border thickness", 0, 20)}
           {number("opacity", "Opacity", 0.1, 1, 0.05)}

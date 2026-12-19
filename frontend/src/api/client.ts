@@ -99,6 +99,9 @@ export const api = {
   getDesign: () => request<DesignResponse>("/api/design"),
   putDesign: (changes: DesignChanges) => request<Design>("/api/design", { method: "PUT", body: JSON.stringify(changes) }),
   putDesignDraft: (edits: object | null) => request<{ ok: true }>("/api/design/draft", { method: "PUT", body: JSON.stringify({ edits }) }),
+  getImages: () => request<AppImage[]>("/api/design/images"),
+  addImage: (image: { data: string; width: number; height: number }) => request<AppImage>("/api/design/images", { method: "POST", body: JSON.stringify(image) }),
+  imageUrl: (id: string) => `${API_BASE}/api/design/images/${id}`,
   getVersions: () => request<DesignVersion[]>("/api/design/history"),
   getVersion: (id: string) => request<Record<string, unknown>>(`/api/design/history/${encodeURIComponent(id)}`),
   addVersion: (values: object, note?: string) =>
@@ -109,10 +112,23 @@ export const api = {
     request<CardStyleRow>("/api/card-style", { method: "PUT", body: JSON.stringify({ mode, style }) }),
 };
 
+// What to show instead of an icon or picture: one of the two.
+export interface Swap {
+  icon?: string;
+  image?: string; // the ID of an upload
+}
+
+export interface AppImage {
+  id: string;
+  width: number;
+  height: number;
+}
+
 // Edits to one text, box, button, icon or image. Matches ItemEdit in the app's
 // app/Context/Editable.tsx.
 export interface ItemEdit {
   text?: Record<string, string>; // original wording -> new wording
+  swap?: Record<string, Swap>; // by the icon's original name, or "image"
   style?: Record<string, string | number>;
   light?: Record<string, string | number>; // colors, per theme
   dark?: Record<string, string | number>;
