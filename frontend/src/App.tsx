@@ -6,6 +6,7 @@ import { LoginSkeleton } from "./components/LoginSkeleton";
 import { Login } from "./pages/Login";
 import { Database } from "./pages/Database";
 import { Logs } from "./pages/Logs";
+import { Health } from "./pages/Health";
 import { Updates } from "./pages/Updates";
 import { EditPage } from "./pages/EditPage";
 
@@ -46,6 +47,7 @@ export default function App() {
               }
             >
               <Route path="/logs" element={<Logs />} />
+              <Route path="/health" element={<Health />} />
               <Route path="/edit" element={<EditPage />} />
               <Route path="/updates" element={<Updates />} />
               <Route path="/database" element={<Database />} />
