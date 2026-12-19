@@ -1,28 +1,12 @@
-import { useEffect, useState } from "react";
-import { api, ApiError, type AuditLogRow, type LogsResponse } from "../api/client";
+import { Fragment, useState } from "react";
+import { api, type AuditLogRow } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
-import { AccordionItem, AccordionField } from "../components/Accordion";
-import { Pager } from "../components/Pager";
-
-const PAGE_SIZE = 25;
-
-// SCREAMING_SNAKE_CASE action codes -> "Title Case" for a readable label,
-// e.g. "PASSWORD_UPDATED" -> "Password Updated". Exact code is still
-// available via the element's title attribute for anyone who needs it.
-function formatAction(action: string): string {
-  return action
-    .toLowerCase()
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
-function formatTimestamp(value: string): string {
-  return new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
+import { ListFooter } from "../components/ListFooter";
+import { SearchBox } from "../components/SearchBox";
+import { Segmented } from "../components/Segmented";
+import { CheckIcon, CloseIcon } from "../components/Icons";
+import { formatAction, formatDateTime, formatTime, fieldLabel, groupByDay, shortId } from "../utils/format";
+import { BATCH_SIZE, useInfiniteList } from "../utils/useInfiniteList";
 
 // Best-effort, dependency-free summary of a raw user-agent string — good
 // enough for a log line, not meant to be a full UA parser.
@@ -46,117 +30,132 @@ function summarizeUserAgent(ua: string | null): string | null {
 }
 
 export function Logs() {
-  const [logsResponse, setLogsResponse] = useState<LogsResponse | null>(null);
-  const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [expandedLogs, setExpandedLogs] = useState<Set<number>>(new Set());
+  const [search, setSearch] = useState("");
+  const [show, setShow] = useState<"all" | "failed">("all");
+  const failed = show === "failed";
 
-  useEffect(() => {
-    // Ignore responses for a page the user has already moved past.
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setExpandedLogs(new Set());
-    api
-      .getLogs(PAGE_SIZE, offset)
-      .then((res) => {
-        if (cancelled) return;
-        setLogsResponse(res);
-        // Warm the next page so "Next" is instant.
-        if (offset + PAGE_SIZE < res.total) api.prefetchLogs(PAGE_SIZE, offset + PAGE_SIZE);
-      })
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Failed to load logs"))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [offset]);
-
-  function toggleLog(id: number) {
-    setExpandedLogs((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
+  const list = useInfiniteList<AuditLogRow>(
+    JSON.stringify([search, show]),
+    async (offset, limit) => {
+      const res = await api.getLogs({ q: search, failed, limit, offset });
+      const end = offset + res.rows.length;
+      // Warm the next batch so scrolling doesn't have to wait for it.
+      if (end < res.total) api.prefetchLogs({ q: search, failed, limit: BATCH_SIZE, offset: end });
+      return { rows: res.rows, total: res.total, hasMore: end < res.total };
+    },
+    (log) => log.id
+  );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="page-stack">
       <div>
         <h1 className="page-title">Logs</h1>
-        <p className="meta-text">Audit trail of account and data actions, most recent first.</p>
+        <p className="page-subtitle">Account and data activity, newest first.</p>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      <div className="filter-row">
+        <SearchBox label="Search logs" hint="action, ID, IP or date" onSearch={setSearch} />
+        <Segmented
+          label="Which logs"
+          options={[
+            { value: "all", label: "All" },
+            { value: "failed", label: "Failed only" },
+          ]}
+          value={show}
+          onChange={setShow}
+        />
+      </div>
 
-      {loading && !logsResponse && (
+      {!list.rows && list.error && <div className="error-banner">{list.error}</div>}
+
+      {!list.rows && !list.error && (
         <section className="card">
-          <div className="toolbar-row" style={{ marginBottom: 12 }}>
-            <Skeleton width="30%" height={20} />
-            <Skeleton width={140} height={32} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} height={44} />
+          <div className="skeleton-list">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} height={40} />
             ))}
           </div>
         </section>
       )}
 
-      {logsResponse && (
-        <section className={`card${loading ? " is-loading" : ""}`} aria-busy={loading}>
-          <div className="toolbar-row" style={{ marginBottom: 12 }}>
-            <div className="card-title" style={{ margin: 0 }}>
-              Activity ({logsResponse.total})
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <span className="meta-text">
-                {logsResponse.total === 0
-                  ? 0
-                  : `${offset + 1}–${Math.min(offset + PAGE_SIZE, logsResponse.total)} of ${logsResponse.total}`}
-              </span>
-              <Pager offset={offset} limit={PAGE_SIZE} total={logsResponse.total} onOffsetChange={setOffset} disabled={loading} />
-            </div>
-          </div>
-
-          <div className="accordion-list">
-            {logsResponse.rows.map((log) => (
-              <LogEntry key={log.id} log={log} expanded={expandedLogs.has(log.id)} onToggle={() => toggleLog(log.id)} />
-            ))}
-            {logsResponse.rows.length === 0 && <div className="meta-text">No activity recorded.</div>}
-          </div>
+      {list.rows && (
+        <section className="card card-flush" aria-busy={list.loading}>
+          {list.rows.length === 0 ? (
+            <p className="empty-state">{search ? `Nothing matches "${search}".` : failed ? "No failed activity." : "No activity recorded yet."}</p>
+          ) : (
+            <table className="log-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">User</th>
+                  <th scope="col">Target</th>
+                  <th scope="col">Device</th>
+                  <th scope="col">IP address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groupByDay(list.rows, (log) => log.timestamp).map((group) => (
+                  <Fragment key={group.day}>
+                    <tr className="day-row">
+                      <th colSpan={7}>{group.day}</th>
+                    </tr>
+                    {group.items.map((log) => (
+                      <LogRow key={log.id} log={log} />
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <ListFooter list={list} />
         </section>
       )}
     </div>
   );
 }
 
-function LogEntry({ log, expanded, onToggle }: { log: AuditLogRow; expanded: boolean; onToggle: () => void }) {
-  const deviceSummary = summarizeUserAgent(log.user_agent);
-  const target = log.target_type ? `${log.target_type}${log.target_id !== null ? ` #${log.target_id}` : ""}` : "—";
+function LogRow({ log }: { log: AuditLogRow }) {
+  const target = log.target_type ? `${fieldLabel(log.target_type)}${log.target_id !== null ? ` ${shortId(log.target_id)}` : ""}` : "—";
 
   return (
-    <AccordionItem
-      expanded={expanded}
-      onToggle={onToggle}
-      label={
-        <span className="log-entry-summary">
-          <span className="log-entry-title">
-            <span className="log-status-dot" style={{ background: log.success ? "var(--paid)" : "var(--error)" }} />
-            <span title={log.action}>{formatAction(log.action)}</span>
-            <span className="log-meta log-entry-timestamp">{formatTimestamp(log.timestamp)}</span>
-          </span>
-          <span className="log-meta">{log.user_id !== null ? `User #${log.user_id}` : "System"}</span>
+    <tr>
+      <td className="log-time" title={formatDateTime(log.timestamp)}>
+        {formatTime(log.timestamp)}
+      </td>
+      <td className="log-action">
+        <span className="log-action-name" title={log.action}>
+          {formatAction(log.action)}
         </span>
-      }
-    >
-      <AccordionField label="Target" value={target} />
-      <AccordionField label="IP address" value={log.ip_address ?? "—"} />
-      <AccordionField label="Device" value={deviceSummary ?? "—"} />
-      {!log.success && log.error_message && <AccordionField label="Error" value={<span style={{ color: "var(--error)" }}>{log.error_message}</span>} />}
-      {log.notes && <AccordionField label="Notes" value={log.notes} />}
-    </AccordionItem>
+        {!log.success && log.error_message && <span className="log-error">{log.error_message}</span>}
+        {log.notes && <span className="log-note">{log.notes}</span>}
+      </td>
+      <td className="log-result">
+        {log.success ? (
+          <span className="status status-success">
+            <CheckIcon size={14} />
+            Success
+          </span>
+        ) : (
+          <span className="status status-error">
+            <CloseIcon size={14} />
+            Failed
+          </span>
+        )}
+      </td>
+      <td data-label="User" title={log.user_id ?? undefined}>
+        {log.user_id !== null ? shortId(log.user_id) : "System"}
+      </td>
+      <td data-label="Target" title={log.target_id ?? undefined}>
+        {target}
+      </td>
+      <td data-label="Device" title={log.user_agent ?? undefined}>
+        {summarizeUserAgent(log.user_agent) ?? "—"}
+      </td>
+      <td data-label="IP address" className="num">
+        {log.ip_address ?? "—"}
+      </td>
+    </tr>
   );
 }
