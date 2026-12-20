@@ -65,6 +65,9 @@ export const api = {
     request<{ ok: true; role: string }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   logout: () => request<{ ok: true }>("/api/auth/logout", { method: "POST" }),
   me: () => request<{ authenticated: boolean; role?: string }>("/api/auth/me"),
+  // Adds "opened this page" to Admin activity. Never worth bothering anyone over.
+  recordVisit: (page: string, tab: string | null) =>
+    request<void>("/api/activity/visit", { method: "POST", body: JSON.stringify({ page, tab }) }).catch(() => {}),
 
   listTables: () => request<TableMeta[]>("/api/tables"),
   getTableRows: (key: string, q: string, limit: number, offset: number) =>

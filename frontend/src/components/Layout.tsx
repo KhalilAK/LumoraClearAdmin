@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { api } from "../api/client";
 import { CloseIcon, DatabaseIcon, EditIcon, HealthIcon, LogoutIcon, LogsIcon, MenuIcon, MoonIcon, SunIcon, UpdatesIcon, WebsiteIcon } from "./Icons";
 import logo from "../assets/logo.png";
 
@@ -20,11 +21,18 @@ const NAV_ITEMS = [
 export function Layout() {
   const { mode, toggleMode } = useTheme();
   const { logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setMenuOpen(false), [pathname]);
+
+  // Each page or tab opened shows up in Logs > Admin activity.
+  const page = pathname.split("/")[1] ?? "";
+  const tab = new URLSearchParams(search).get("tab");
+  useEffect(() => {
+    if (page) void api.recordVisit(page, tab);
+  }, [page, tab]);
 
   useEffect(() => {
     if (!menuOpen) return;
