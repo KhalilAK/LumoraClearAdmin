@@ -166,7 +166,8 @@ function collect(findings: Map<string, Finding>, results: Result[], page: string
 const bySeverity = (findings: Map<string, Finding>) =>
   [...findings.values()].sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || b.places.length - a.places.length);
 
-export async function checkWebsite(onProgress: (done: number, total: number) => void): Promise<Report> {
+// Reports progress from 0 to 1, moving on as each page finishes at each size.
+export async function checkWebsite(onProgress: (progress: number) => void): Promise<Report> {
   const [{ site, pages }, { default: axeSource }] = await Promise.all([api.getWebsitePages(), import("axe-core/axe.min.js?raw")]);
 
   const problems = new Map<string, Finding>();
@@ -175,15 +176,18 @@ export async function checkWebsite(onProgress: (done: number, total: number) => 
   const checked: string[] = [];
   const skipped: Report["skipped"] = [];
 
-  for (const [i, { path, html, error }] of pages.entries()) {
-    onProgress(i, pages.length);
+  let done = 0;
+  const step = (count: number) => onProgress((done += count) / (pages.length * SIZES.length));
+
+  for (const { path, html, error } of pages) {
     if (html === undefined) {
       skipped.push({ page: path, reason: error ?? "it couldn't be loaded" });
+      step(SIZES.length);
       continue;
     }
     try {
       const srcdoc = prepare(html, site + path, axeSource);
-      const results = await Promise.all(SIZES.map((size) => checkPage(srcdoc, size)));
+      const results = await Promise.all(SIZES.map((size) => checkPage(srcdoc, size).finally(() => step(1))));
       results.forEach((result, n) => {
         collect(problems, result.violations, path, SIZES[n].name);
         collect(unsure, result.incomplete, path, SIZES[n].name);

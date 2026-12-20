@@ -41,20 +41,25 @@ export function Website() {
 // Kept while other pages are open, so coming back doesn't start over.
 let lastReport: Report | null = null;
 let running: Promise<Report> | null = null;
+let runningProgress = 0;
+let showProgress: (progress: number) => void = () => {}; // set by whichever Compliance is open
 
 function Compliance() {
   const [report, setReport] = useState(lastReport);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState(0);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0); // goes up for each "Check again"
 
   useEffect(() => {
-    if (lastReport && run === 0) return;
+    if (lastReport && run === 0 && !running) return;
     let cancelled = false;
     setChecking(true);
+    if (!running) runningProgress = 0;
+    setProgress(runningProgress);
     setError(null);
-    running ??= checkWebsite((done, total) => !cancelled && setProgress({ done, total })).finally(() => (running = null));
+    showProgress = setProgress;
+    running ??= checkWebsite((value) => showProgress((runningProgress = value))).finally(() => (running = null));
     running
       .then((result) => {
         lastReport = result;
@@ -62,9 +67,7 @@ function Compliance() {
       })
       .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "The check couldn't be finished"))
       .finally(() => {
-        if (cancelled) return;
-        setChecking(false);
-        setProgress(null);
+        if (!cancelled) setChecking(false);
       });
     return () => {
       cancelled = true;
@@ -78,13 +81,14 @@ function Compliance() {
           <RefreshIcon size={15} />
           {checking ? "Checking…" : "Check again"}
         </button>
-        <span className="meta-text" role="status">
-          {checking
-            ? progress
-              ? `Checking page ${progress.done + 1} of ${progress.total}`
-              : "Loading the website"
-            : report && `Checked ${formatDateTime(report.checkedAt)}`}
-        </span>
+        {checking ? (
+          <div className="progress" role="progressbar" aria-label="Checking the website" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+            {/* Never quite empty, so it's clear something has started. */}
+            <div className="progress-fill" style={{ width: `${Math.max(4, progress * 100)}%` }} />
+          </div>
+        ) : (
+          report && <span className="meta-text">Checked {formatDateTime(report.checkedAt)}</span>
+        )}
       </div>
 
       {error && <div className="error-banner">{error}</div>}
