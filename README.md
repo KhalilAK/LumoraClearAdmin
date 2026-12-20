@@ -42,13 +42,16 @@ Log in with an existing LumoraClear account whose `role` is `Admin` or
 
 ## Pages
 
+Every search box also takes dates and times in your own time zone: `12/20/2026`,
+`12/20`, `1:30`, `1:30 PM`, `1pm`, or both together (`backend/src/when.js`).
+
 Lists load 25 at a time as you scroll. Search runs on the server, over all
 records (the latest 1,000 commits on Updates). Names, emails and phone numbers
 are stored encrypted, so they can't be searched; a full email address does find
 its user, by hash.
 
 - **Logs** (`/logs`) — audit trail grouped by day, with errors and notes shown
-  inline.
+  inline. The Admin activity tab shows only what was done on this site.
 - **Health** (`/health`, read-only) — two tabs. Endpoints shows each API
   endpoint with its request count, failures, response codes and timing (from
   `request_stats`). Call log is a live list of individual requests with status
