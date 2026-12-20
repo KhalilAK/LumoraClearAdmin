@@ -793,10 +793,33 @@ tbody tr:hover > td {
 
 /* ---- website compliance ------------------------------------------------ */
 
+.progress-block {
+  flex: 1 1 160px;
+  max-width: 360px;
+}
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Wide enough for "100%", so the bar doesn't change length. */
+.progress-percent {
+  min-width: 42px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-block .meta-text {
+  display: block;
+}
+
 /* The track keeps a border so the unfilled part shows on any background. */
 .progress {
-  flex: 1 1 160px;
-  max-width: 320px;
+  flex: 1;
   height: 10px;
   overflow: hidden;
   border: 1px solid var(--border-strong);

@@ -6,7 +6,7 @@ import { CheckIcon, CloseIcon, RefreshIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 import { Skeleton } from "../components/Skeleton";
 import { CRITERIA } from "../config/wcag";
-import { checkWebsite, type Finding, type Report } from "../utils/checkWebsite";
+import { checkWebsite, type Finding, type Progress, type Report } from "../utils/checkWebsite";
 import { formatDateTime } from "../utils/format";
 
 type Tab = "updates" | "compliance";
@@ -41,12 +41,13 @@ export function Website() {
 // Kept while other pages are open, so coming back doesn't start over.
 let lastReport: Report | null = null;
 let running: Promise<Report> | null = null;
-let runningProgress = 0;
-let showProgress: (progress: number) => void = () => {}; // set by whichever Compliance is open
+const NOT_STARTED: Progress = { percent: 0, page: 0, pages: 0 };
+let runningProgress = NOT_STARTED;
+let showProgress: (progress: Progress) => void = () => {}; // set by whichever Compliance is open
 
 function Compliance() {
   const [report, setReport] = useState(lastReport);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(NOT_STARTED);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0); // goes up for each "Check again"
@@ -55,7 +56,7 @@ function Compliance() {
     if (lastReport && run === 0 && !running) return;
     let cancelled = false;
     setChecking(true);
-    if (!running) runningProgress = 0;
+    if (!running) runningProgress = NOT_STARTED;
     setProgress(runningProgress);
     setError(null);
     showProgress = setProgress;
@@ -82,9 +83,15 @@ function Compliance() {
           {checking ? "Checking…" : "Check again"}
         </button>
         {checking ? (
-          <div className="progress" role="progressbar" aria-label="Checking the website" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-            {/* Never quite empty, so it's clear something has started. */}
-            <div className="progress-fill" style={{ width: `${Math.max(4, progress * 100)}%` }} />
+          <div className="progress-block">
+            <div className="progress-row">
+              <div className="progress" role="progressbar" aria-label="Checking the website" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}>
+                {/* Never quite empty, so it's clear something has started. */}
+                <div className="progress-fill" style={{ width: `${Math.max(4, progress.percent)}%` }} />
+              </div>
+              <span className="progress-percent">{progress.percent}%</span>
+            </div>
+            <span className="meta-text">{progress.page ? `Page ${progress.page} of ${progress.pages}` : "Loading the website"}</span>
           </div>
         ) : (
           report && <span className="meta-text">Checked {formatDateTime(report.checkedAt)}</span>
