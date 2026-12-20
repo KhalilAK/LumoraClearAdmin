@@ -1,4 +1,4 @@
-import loadingLogo from "../assets/loading-logo.png";
+import logo from "../assets/logo.png";
 
 interface LoadingIndicatorProps {
   label?: string;
@@ -11,7 +11,7 @@ interface LoadingIndicatorProps {
 export function LoadingIndicator({ label = "Loading…", size = "lg" }: LoadingIndicatorProps) {
   return (
     <div className={`loading-indicator${size === "lg" ? " loading-indicator-lg" : ""}`}>
-      <img src={loadingLogo} alt="" className={`loading-logo${size === "sm" ? " loading-logo-sm" : ""}`} />
+      <img src={logo} alt="" className={`loading-logo${size === "sm" ? " loading-logo-sm" : ""}`} />
       <span className="loading-text">{label}</span>
     </div>
   );
