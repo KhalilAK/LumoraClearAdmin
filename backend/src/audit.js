@@ -25,8 +25,9 @@ export async function logAudit(req, action, { userId = req.admin?.id ?? null, ta
 }
 
 // Records every request that changes something, once its result is known.
+// Page visits are recorded on their own (routes/activity.js).
 export function auditChanges(req, res, next) {
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !req.originalUrl.startsWith("/api/activity/")) {
     const path = req.originalUrl.split("?")[0].slice(0, 200);
     res.on("finish", () => void logAudit(req, "ADMIN_CHANGED", { targetType: "admin_site", success: res.statusCode < 400, notes: `${req.method} ${path}` }));
   }

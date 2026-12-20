@@ -15,6 +15,7 @@ import { pageContentRouter } from "./routes/pageContent.js";
 import { cardStyleRouter } from "./routes/cardStyle.js";
 import { designRouter } from "./routes/design.js";
 import { websiteRouter } from "./routes/website.js";
+import { activityRouter } from "./routes/activity.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { auditChanges } from "./audit.js";
 import { SESSION_MAX_AGE_MS, SESSION_SECRET } from "./session.js";
@@ -86,6 +87,7 @@ app.use("/api/page-content", pageContentRouter);
 app.use("/api/card-style", cardStyleRouter);
 app.use("/api/design", designRouter);
 app.use("/api/website", websiteRouter);
+app.use("/api/activity", activityRouter);
 
 app.use((req, res) => res.status(404).json({ error: "Not found" }));
 
