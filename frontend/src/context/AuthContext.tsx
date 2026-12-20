@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api } from "../api/client";
+import { api, SESSION_ENDED } from "../api/client";
+import { invalidate } from "../api/cache";
 
 interface AuthContextValue {
   authenticated: boolean | null; // null while the initial check is in flight
@@ -24,6 +25,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => setAuthenticated(false));
   }, []);
 
+  // Also drops loaded records, so the next person here can't go back to them.
+  const signedOut = useCallback(() => {
+    invalidate("");
+    setAuthenticated(false);
+    setRole(null);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener(SESSION_ENDED, signedOut);
+    return () => window.removeEventListener(SESSION_ENDED, signedOut);
+  }, [signedOut]);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login(email, password);
     setAuthenticated(true);
@@ -32,9 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout();
-    setAuthenticated(false);
-    setRole(null);
-  }, []);
+    signedOut();
+  }, [signedOut]);
 
   const value = useMemo(() => ({ authenticated, role, login, logout }), [authenticated, role, login, logout]);
 

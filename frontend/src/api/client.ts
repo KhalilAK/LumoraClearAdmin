@@ -7,6 +7,7 @@
 import { cached, invalidate, prefetch } from "./cache";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+export const SESSION_ENDED = "lumora-session-ended";
 
 export class ApiError extends Error {
   status: number;
@@ -31,6 +32,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // response wasn't JSON — fall back to statusText
     }
+    // The session ended, for example after 12 hours. AuthContext shows the login page.
+    if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(SESSION_ENDED));
     throw new ApiError(res.status, message);
   }
 
