@@ -29,7 +29,7 @@ logsRouter.get("/", async (req, res) => {
 
   if (error) {
     console.error("[logs] failed to read audit_logs:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ rows: data, total: count, limit, offset });
@@ -159,7 +159,7 @@ function withRepo(handler) {
       await handler(target, req, res);
     } catch (err) {
       console.error("[logs] failed to fetch GitHub updates:", err.message);
-      res.status(502).json({ error: "Failed to fetch GitHub updates", detail: err.message });
+      res.status(502).json({ error: "Failed to fetch GitHub updates" });
     }
   };
 }

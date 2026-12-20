@@ -38,7 +38,7 @@ pageLayoutRouter.get("/:pageKey", async (req, res) => {
 
   if (error) {
     console.error(`[pageLayout] failed to load page_layouts for "${pageKey}":`, error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ pageKey, order: data?.order ?? validKeys, updatedAt: data?.updated_at ?? null });
@@ -66,7 +66,7 @@ pageLayoutRouter.put("/:pageKey", async (req, res) => {
 
   if (error) {
     console.error(`[pageLayout] failed to update page_layouts for "${pageKey}":`, error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ pageKey, order: data.order, updatedAt: data.updated_at });

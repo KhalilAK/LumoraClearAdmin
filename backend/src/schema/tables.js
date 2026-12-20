@@ -5,6 +5,11 @@
 // FK targets, and column purpose read the same as the Sequelize models —
 // update this file by hand if a model changes.
 //
+// `secret: true` marks passwords, login tokens, codes and hashes that could be
+// turned back into the original. They never leave the server: they aren't
+// listed, returned or searched. Columns missing from this file aren't returned
+// either, so a new column stays private until it's added here.
+//
 // `tableName` is the literal Postgres table name and is the ONLY value ever
 // interpolated into a SQL identifier — always resolve it by looking up a
 // `key` in TABLES below, never by using client-supplied text directly.
@@ -23,9 +28,9 @@ export const TABLES = [
       { name: "last_name_id", type: "uuid", nullable: true, fk: "encryptedobject.id" },
       { name: "email_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
       { name: "email_hash", type: "string", nullable: false, description: "sha256-ish hash of email, for lookups" },
-      { name: "passwordHash", type: "string", nullable: true, description: "null for social-login-only accounts" },
+      { name: "passwordHash", type: "string", secret: true, nullable: true, description: "null for social-login-only accounts" },
       { name: "phone_number_id", type: "uuid", nullable: true, fk: "encryptedobject.id" },
-      { name: "phone_number_hash", type: "string", nullable: true },
+      { name: "phone_number_hash", type: "string", secret: true, nullable: true },
       { name: "dob_id", type: "uuid", nullable: true, fk: "encryptedobject.id" },
       { name: "google_sub", type: "string", nullable: true, description: "unique" },
       { name: "microsoft_oid", type: "string", nullable: true, description: "unique" },
@@ -33,7 +38,7 @@ export const TABLES = [
       { name: "role", type: "string", nullable: false, description: "default 'user'; also 'Admin' | 'Developer'" },
       { name: "email_notifications", type: "boolean", nullable: false, description: "default true" },
       { name: "push_notifications", type: "boolean", nullable: false, description: "default true" },
-      { name: "push_token", type: "string", nullable: true, description: "Expo push token" },
+      { name: "push_token", type: "string", secret: true, nullable: true, description: "Expo push token" },
       { name: "email_verified", type: "boolean", nullable: false },
       { name: "phone_verified", type: "boolean", nullable: false },
       { name: "failed_login_attempts", type: "integer", nullable: true },
@@ -53,10 +58,11 @@ export const TABLES = [
       { name: "user_id", type: "uuid", nullable: false, fk: "users.id (CASCADE)" },
       { name: "insurance_company_id", type: "uuid", nullable: false, fk: "encryptedobject.id (CASCADE)" },
       { name: "member_id_id", type: "uuid", nullable: false, fk: "encryptedobject.id (CASCADE)" },
-      { name: "member_id_hash", type: "string", nullable: false },
+      { name: "member_id_hash", type: "string", secret: true, nullable: false },
       { name: "plan_type_id", type: "uuid", nullable: false, fk: "encryptedobject.id (CASCADE)" },
       { name: "coverage_start", type: "date", nullable: false },
       { name: "coverage_end", type: "date", nullable: false },
+      { name: "coverage_status", type: "string", nullable: true },
       { name: "created_at", type: "timestamp", nullable: true },
       { name: "updated_at", type: "timestamp", nullable: true },
     ],
@@ -159,13 +165,16 @@ export const TABLES = [
       { name: "provider", type: "string", nullable: false, description: "'cigna' | 'unitedHealthcare' | 'aetna' | 'ambetter'" },
       { name: "job_type", type: "string", nullable: false, description: "'coverage' | 'eob'" },
       { name: "status", type: "string", nullable: false, description: "'queued' | 'processing' | 'done' | 'failed'" },
-      { name: "access_token_enc", type: "text", nullable: true, description: "encrypted FHIR bearer token, cleared once done" },
+      { name: "access_token_enc", type: "text", secret: true, nullable: true, description: "encrypted FHIR bearer token, cleared once done" },
       { name: "patient_id", type: "string", nullable: true },
       { name: "eligibility_id", type: "uuid", nullable: true, fk: "eligibility.eligibility_id (CASCADE)" },
       { name: "total_items", type: "integer", nullable: true },
       { name: "completed_items", type: "integer", nullable: false, description: "default 0" },
       { name: "is_new_plan", type: "boolean", nullable: true, description: "set on 'eob' jobs created by a 'coverage' job" },
       { name: "error_message", type: "text", nullable: true },
+      { name: "error_detail", type: "text", nullable: true },
+      { name: "attempts", type: "integer", nullable: true },
+      { name: "retry_at", type: "timestamp", nullable: true },
       { name: "created_at", type: "timestamp", nullable: false },
       { name: "updated_at", type: "timestamp", nullable: false },
     ],
@@ -180,12 +189,12 @@ export const TABLES = [
     columns: [
       { name: "id", type: "uuid", nullable: false },
       { name: "user_id", type: "uuid", nullable: true, fk: "users.id (CASCADE)", description: "not currently populated by /send-otp" },
-      { name: "phone_number_hash", type: "string", nullable: true },
+      { name: "phone_number_hash", type: "string", secret: true, nullable: true },
       { name: "email_hash", type: "string", nullable: true },
-      { name: "otp_hash", type: "string", nullable: false },
+      { name: "otp_hash", type: "string", secret: true, nullable: false },
       { name: "expires_at", type: "timestamp", nullable: false },
       { name: "used", type: "boolean", nullable: true, description: "default false" },
-      { name: "reset_token", type: "string", nullable: true, description: "set once OTP verified, step:'forgot'" },
+      { name: "reset_token", type: "string", secret: true, nullable: true, description: "set once OTP verified, step:'forgot'" },
       { name: "reset_token_expires_at", type: "timestamp", nullable: true },
       { name: "purpose", type: "string", nullable: true },
       { name: "attempts", type: "integer", nullable: false },
@@ -204,7 +213,7 @@ export const TABLES = [
       { name: "first_name_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
       { name: "last_name_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
       { name: "email_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
-      { name: "password_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
+      { name: "password_id", type: "uuid", secret: true, nullable: false, fk: "encryptedobject.id" },
       { name: "phone_number_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
       { name: "dob_id", type: "uuid", nullable: false, fk: "encryptedobject.id" },
       { name: "expires_at", type: "timestamp", nullable: false },
@@ -220,12 +229,12 @@ export const TABLES = [
     columns: [
       { name: "id", type: "uuid", nullable: false },
       { name: "user_id", type: "uuid", nullable: false, fk: "users.id (CASCADE)" },
-      { name: "session_token", type: "text", nullable: false, description: "unique" },
+      { name: "session_token", type: "text", secret: true, nullable: false, description: "unique" },
       { name: "ip_address", type: "string", nullable: true },
       { name: "user_agent", type: "text", nullable: true },
       { name: "expires_at", type: "timestamp", nullable: false },
       { name: "last_activity", type: "timestamp", nullable: true },
-      { name: "refresh_token", type: "string", nullable: true },
+      { name: "refresh_token", type: "string", secret: true, nullable: true },
       { name: "absolute_expires_at", type: "timestamp", nullable: true },
       { name: "oauth_grace_until", type: "timestamp", nullable: true },
       { name: "is_biometric", type: "boolean", nullable: false },
@@ -393,7 +402,7 @@ export const TABLES = [
       { name: "user_id", type: "uuid", nullable: false, fk: "users.id" },
       { name: "pending_email_id", type: "uuid", nullable: true, fk: "encryptedobject.id" },
       { name: "pending_phone_id", type: "uuid", nullable: true, fk: "encryptedobject.id" },
-      { name: "otp_hash", type: "string", nullable: false },
+      { name: "otp_hash", type: "string", secret: true, nullable: false },
       { name: "expires_at", type: "timestamp", nullable: false },
       { name: "used", type: "boolean", nullable: true },
       { name: "created_at", type: "timestamp", nullable: false },
@@ -482,6 +491,9 @@ export function getRowOrder(table) {
   const byKey = { column: table.primaryKey };
   return time ? [{ column: time, ascending: false }, byKey] : [byKey];
 }
+
+// The columns an admin may see.
+export const visibleColumns = (table) => table.columns.filter((column) => !column.secret);
 
 export function getTableByKey(key) {
   return TABLES.find((t) => t.key === key);

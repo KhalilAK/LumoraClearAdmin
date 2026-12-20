@@ -40,7 +40,8 @@ function dayRange(q) {
 
 // Builds a PostgREST or=(...) filter matching `q` against every column that
 // could hold it, or null if none could. `columns` is the static metadata from
-// schema/tables.js, so column names never come from the client.
+// schema/tables.js, so column names never come from the client. Secret columns
+// are skipped, or searching could be used to guess them piece by piece.
 export function buildSearchFilter(columns, q) {
   const pattern = quote(likePattern(q));
   const uuids = uuidRange(q);
@@ -49,7 +50,8 @@ export function buildSearchFilter(columns, q) {
   const number = /^-?\d+(\.\d+)?$/.test(amount) && amount.length <= 15 ? Number(amount) : null;
   const conditions = [];
 
-  for (const { name, type } of columns) {
+  for (const { name, type, secret } of columns) {
+    if (secret) continue;
     if (type === "string" || type === "text") {
       conditions.push(`${name}.ilike.${pattern}`);
       // Emails are stored encrypted, so a full address can only match its hash

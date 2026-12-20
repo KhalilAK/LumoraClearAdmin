@@ -32,7 +32,7 @@ themeRouter.get("/colors", async (req, res) => {
 
   if (error) {
     console.error("[theme] failed to load theme_colors:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   const byMode = { light: null, dark: null };
@@ -75,7 +75,7 @@ themeRouter.put("/colors", async (req, res) => {
 
   if (error) {
     console.error("[theme] failed to update theme_colors:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json(data);

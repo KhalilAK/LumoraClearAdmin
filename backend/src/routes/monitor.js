@@ -32,7 +32,7 @@ monitorRouter.get("/endpoints", async (req, res) => {
 
     if (error) {
       console.error("[monitor] failed to read request_stats:", error.message);
-      return res.status(502).json({ error: "Database query failed", detail: error.message });
+      return res.status(502).json({ error: "Database query failed" });
     }
 
     for (const row of data) {
@@ -90,7 +90,7 @@ monitorRouter.get("/requests", async (req, res) => {
 
   if (error) {
     console.error("[monitor] failed to read request_logs:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ rows: data, total: count, limit, offset });

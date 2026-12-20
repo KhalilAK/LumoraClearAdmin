@@ -17,7 +17,7 @@ cardStyleRouter.get("/", async (req, res) => {
 
   if (error) {
     console.error("[cardStyle] failed to load card_style:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   const byMode = { light: null, dark: null };
@@ -59,7 +59,7 @@ cardStyleRouter.put("/", async (req, res) => {
 
   if (error) {
     console.error("[cardStyle] failed to update card_style:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json(data);

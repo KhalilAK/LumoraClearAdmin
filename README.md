@@ -75,6 +75,17 @@ its user, by hash.
   `backend/src/schema/tables.js`, mirroring `backend/models/*.js` in the main
   LumoraClear repo — update it by hand if a model changes.
 
+## Security
+
+- `SESSION_SECRET` signs the login cookie. In production the server won't start
+  with fewer than 32 characters. Changing it logs every admin out.
+- Sessions end after 12 hours, on logout, when the password changes or when the
+  Admin/Developer role is removed (within 30 seconds).
+- Five wrong passwords lock an account for 15 minutes, shared with the app.
+- Logins, record views and changes are saved to `audit_logs` as `ADMIN_...`.
+- Columns marked `secret: true` in `backend/src/schema/tables.js` never leave the
+  server. Columns missing from that file aren't returned either.
+
 ## Deployment (Vercel + Render)
 
 The frontend calls relative `/api/...` paths, not the Render URL directly —

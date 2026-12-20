@@ -64,7 +64,7 @@ const isMissingTable = (error) => error.code === "PGRST205" || error.code === "4
 function fail(res, what, error) {
   console.error(`[design] failed to ${what}:`, error.message);
   if (isMissingTable(error)) return res.status(409).json({ error: "Update the app's server first, then try again" });
-  return res.status(502).json({ error: "Database query failed", detail: error.message });
+  return res.status(502).json({ error: "Database query failed" });
 }
 
 const saveRow = (key, content) =>

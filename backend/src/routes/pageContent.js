@@ -181,7 +181,7 @@ pageContentRouter.get("/", async (req, res) => {
 
   if (error) {
     console.error("[pageContent] failed to load page_content:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   const known = data.filter((row) => Object.hasOwn(PAGE_CONTENT_REGISTRY, row.page_key));
@@ -198,7 +198,7 @@ pageContentRouter.get("/:pageKey", async (req, res) => {
 
   if (error) {
     console.error(`[pageContent] failed to load page_content for "${pageKey}":`, error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   // Unlike the real app-facing endpoint, this doesn't backfill shipped
@@ -223,7 +223,7 @@ pageContentRouter.put("/:pageKey", async (req, res) => {
   const { data: existing, error: readError } = await supabase.from("page_content").select("content").eq("page_key", pageKey).maybeSingle();
   if (readError) {
     console.error(`[pageContent] failed to read existing page_content for "${pageKey}":`, readError.message);
-    return res.status(502).json({ error: "Database query failed", detail: readError.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   const merged = { ...(existing?.content ?? {}), ...content };
@@ -236,7 +236,7 @@ pageContentRouter.put("/:pageKey", async (req, res) => {
 
   if (error) {
     console.error(`[pageContent] failed to update page_content for "${pageKey}":`, error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ pageKey, content: data.content, updatedAt: data.updated_at });

@@ -30,7 +30,7 @@ dashboardLayoutRouter.get("/", async (req, res) => {
 
   if (error) {
     console.error("[dashboardLayout] failed to load dashboard_layout:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ order: data?.order ?? VALID_KEYS, updatedAt: data?.updated_at ?? null });
@@ -48,7 +48,7 @@ dashboardLayoutRouter.put("/", async (req, res) => {
   const { data: existing, error: loadError } = await loadLayout();
   if (loadError) {
     console.error("[dashboardLayout] failed to load dashboard_layout:", loadError.message);
-    return res.status(502).json({ error: "Database query failed", detail: loadError.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   const values = { order, updated_at: new Date().toISOString() };
@@ -57,7 +57,7 @@ dashboardLayoutRouter.put("/", async (req, res) => {
 
   if (error) {
     console.error("[dashboardLayout] failed to update dashboard_layout:", error.message);
-    return res.status(502).json({ error: "Database query failed", detail: error.message });
+    return res.status(502).json({ error: "Database query failed" });
   }
 
   res.json({ order: data.order, updatedAt: data.updated_at });
