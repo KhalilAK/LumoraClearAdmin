@@ -87,6 +87,8 @@ its user, by hash.
   Admin/Developer role is removed (within 30 seconds).
 - Five wrong passwords lock an account for 15 minutes, shared with the app.
 - Logins, record views and changes are saved to `audit_logs` as `ADMIN_...`.
+- `ENCRYPTION_KEY` (optional, the app's own) lets Admin activity show admins'
+  names. Only admin and developer names are decrypted; without it, roles show.
 - Columns marked `secret: true` in `backend/src/schema/tables.js` never leave the
   server. Columns missing from that file aren't returned either.
 
