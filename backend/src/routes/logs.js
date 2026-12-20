@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { supabase } from "../db.js";
 import { getTableByKey } from "../schema/tables.js";
+import { adminNames } from "../names.js";
 import { isAllowedRole } from "../session.js";
 import { matchesWhen } from "../when.js";
 import { buildSearchFilter, matchesText, readQuery, readWhen, searchByTime } from "../search.js";
@@ -46,15 +47,20 @@ logsRouter.get("/", async (req, res) => {
 
   if (!adminOnly) return res.json({ rows: data, total: count, limit, offset });
 
-  // Names are encrypted and this server can't read them, so say who it was by role.
+  // Who did it: an admin's name and role, such as "Sam Lee (Developer)". Names
+  // need ENCRYPTION_KEY (see names.js); without it, just the role.
   const ids = [...new Set(data.map((row) => row.user_id).filter(Boolean))];
-  const people = ids.length ? await supabase.from("users").select("id, role").in("id", ids) : { data: [] };
+  const people = ids.length ? await supabase.from("users").select("id, role, first_name_id, last_name_id").in("id", ids) : { data: [] };
   if (people.error) console.error("[logs] failed to look up who did it:", people.error.message);
   const roles = new Map((people.data ?? []).map(({ id, role }) => [id, role]));
+  const names = await adminNames(people.data ?? []);
   const who = (id) => {
     if (id === null) return "Unknown email";
-    if (id === req.admin.id) return "You";
-    return isAllowedRole(roles.get(id)) ? roles.get(id) : roles.has(id) ? "Not an admin" : null;
+    const role = roles.get(id);
+    if (!isAllowedRole(role)) return roles.has(id) ? "Not an admin" : null;
+    const name = names.get(id);
+    if (id === req.admin.id) return name ? `${name} (you)` : "You";
+    return name ? `${name} (${role})` : role;
   };
   res.json({ rows: data.map((row) => ({ ...row, who: who(row.user_id) })), total: count, limit, offset });
 });
