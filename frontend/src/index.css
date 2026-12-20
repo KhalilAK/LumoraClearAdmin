@@ -196,7 +196,7 @@ textarea {
   font-weight: 600;
 }
 
-/* Small-screen menu: shown by the 860px breakpoint below. */
+/* Small-screen menu: shown by the 940px breakpoint below. */
 .header-inner .menu-button {
   display: none;
   width: 44px;
@@ -789,6 +789,93 @@ tbody tr:hover > td {
 
 .log-table .log-action-name {
   overflow-wrap: anywhere;
+}
+
+/* ---- website compliance ------------------------------------------------ */
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.check-list > .card-title {
+  margin: 12px 0 0;
+}
+
+.check-list > .segmented {
+  align-self: flex-start;
+}
+
+.check-item > summary {
+  cursor: pointer;
+}
+
+.check-title {
+  font-weight: 600;
+}
+
+.check-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+
+.check-places {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.check-places > li {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.check-places p {
+  margin: 0 0 6px;
+}
+
+.check-fix {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.check-places code {
+  display: block;
+  padding: 8px 10px;
+  margin-top: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.check-item a {
+  color: var(--accent-text);
+}
+
+.check-places summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.check-places ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check-places ul li {
+  padding: 10px 0;
+  border: none;
+}
+
+.log-table .rule-name {
+  width: 26%;
 }
 
 /* ---- search and endless lists ------------------------------------------ */
@@ -1839,7 +1926,7 @@ tbody tr:hover > td {
 
 /* ---- small screens: the menu button replaces the header tabs ---------- */
 
-@media (max-width: 860px) {
+@media (max-width: 940px) {
   .nav-tabs,
   .header-actions {
     display: none;

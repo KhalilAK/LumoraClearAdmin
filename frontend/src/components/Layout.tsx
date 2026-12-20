@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
-import { CloseIcon, DatabaseIcon, EditIcon, HealthIcon, LogoutIcon, LogsIcon, MenuIcon, MoonIcon, SunIcon, UpdatesIcon } from "./Icons";
+import { CloseIcon, DatabaseIcon, EditIcon, HealthIcon, LogoutIcon, LogsIcon, MenuIcon, MoonIcon, SunIcon, UpdatesIcon, WebsiteIcon } from "./Icons";
 import logo from "../assets/logo.png";
 
 const NAV_ITEMS = [
@@ -10,11 +10,12 @@ const NAV_ITEMS = [
   { to: "/health", label: "Health", Icon: HealthIcon },
   { to: "/edit", label: "Edit", Icon: EditIcon },
   { to: "/updates", label: "Updates", Icon: UpdatesIcon },
+  { to: "/website", label: "Website", Icon: WebsiteIcon },
   { to: "/database", label: "Database", Icon: DatabaseIcon },
 ];
 
 // Wide screens: sticky header with inline nav tabs.
-// Small screens (≤860px): the header keeps the brand and a menu button, which
+// Small screens (≤940px): the header keeps the brand and a menu button, which
 // opens the pages, theme switch and log out as one list.
 export function Layout() {
   const { mode, toggleMode } = useTheme();

@@ -1,0 +1,67 @@
+// Every level A and AA rule in WCAG 2.2 (w3.org/TR/WCAG22), which includes all
+// of 2.0 and 2.1. `ask` is what to look for by hand: a scan can only find some
+// problems, and some rules can't be scanned at all.
+export interface Criterion {
+  id: string;
+  name: string;
+  level: "A" | "AA";
+  ask: string;
+}
+
+export const CRITERIA: Criterion[] = [
+  { id: "1.1.1", name: "Non-text content", level: "A", ask: "Does each image's description say what the image shows? Are decorative images skipped?" },
+  { id: "1.2.1", name: "Audio-only and video-only", level: "A", ask: "Does any recording without both sound and picture have a written version?" },
+  { id: "1.2.2", name: "Captions (prerecorded)", level: "A", ask: "Do videos with sound have accurate captions?" },
+  { id: "1.2.3", name: "Audio description or text alternative", level: "A", ask: "Is anything only shown in a video also described in sound or text?" },
+  { id: "1.2.4", name: "Captions (live)", level: "AA", ask: "Do live broadcasts have captions?" },
+  { id: "1.2.5", name: "Audio description", level: "AA", ask: "Do videos have a spoken description of what's only shown?" },
+  { id: "1.3.1", name: "Info and relationships", level: "A", ask: "Are things that look like headings, lists and field labels also marked up that way?" },
+  { id: "1.3.2", name: "Meaningful sequence", level: "A", ask: "Does a screen reader read the page in an order that makes sense?" },
+  { id: "1.3.3", name: "Sensory characteristics", level: "A", ask: "Do instructions make sense without seeing shape, color or position, such as \"the button on the right\"?" },
+  { id: "1.3.4", name: "Orientation", level: "AA", ask: "Does the page work with the phone held upright and sideways?" },
+  { id: "1.3.5", name: "Identify input purpose", level: "AA", ask: "Can the browser autofill fields such as name and email?" },
+  { id: "1.4.1", name: "Use of color", level: "A", ask: "Are errors, links and states clear without seeing color?" },
+  { id: "1.4.2", name: "Audio control", level: "A", ask: "Can sound that starts by itself be stopped?" },
+  { id: "1.4.3", name: "Contrast (minimum)", level: "AA", ask: "Is text over images and gradients easy to read (4.5 to 1, or 3 to 1 when large)?" },
+  { id: "1.4.4", name: "Resize text", level: "AA", ask: "At 200% browser zoom, is everything still there and readable?" },
+  { id: "1.4.5", name: "Images of text", level: "AA", ask: "Is text real text, not part of a picture (logos are fine)?" },
+  { id: "1.4.10", name: "Reflow", level: "AA", ask: "At 400% zoom, or 320 pixels wide, can you read everything without scrolling sideways?" },
+  { id: "1.4.11", name: "Non-text contrast", level: "AA", ask: "Do icons, field borders and focus outlines stand out (3 to 1)?" },
+  { id: "1.4.12", name: "Text spacing", level: "AA", ask: "With wider line and letter spacing, is any text cut off or overlapping?" },
+  { id: "1.4.13", name: "Content on hover or focus", level: "AA", ask: "Can pop-ups that show on hover be closed with Escape, and pointed at without vanishing?" },
+  { id: "2.1.1", name: "Keyboard", level: "A", ask: "Can you do everything with only Tab, Enter, Space and the arrow keys?" },
+  { id: "2.1.2", name: "No keyboard trap", level: "A", ask: "Can you always Tab out of menus, pop-ups and the chat?" },
+  { id: "2.1.4", name: "Character key shortcuts", level: "A", ask: "Can any single-key shortcuts be turned off?" },
+  { id: "2.2.1", name: "Timing adjustable", level: "A", ask: "Can people get more time before anything expires?" },
+  { id: "2.2.2", name: "Pause, stop, hide", level: "A", ask: "Can anything that moves for more than 5 seconds be paused?" },
+  { id: "2.3.1", name: "Three flashes", level: "A", ask: "Does nothing flash more than 3 times a second?" },
+  { id: "2.4.1", name: "Bypass blocks", level: "A", ask: "Can keyboard users skip the menu and get straight to the content?" },
+  { id: "2.4.2", name: "Page titled", level: "A", ask: "Does each page have its own title that says what it's about?" },
+  { id: "2.4.3", name: "Focus order", level: "A", ask: "Does Tab move through the page in a sensible order?" },
+  { id: "2.4.4", name: "Link purpose", level: "A", ask: "Is it clear from each link's text where it goes?" },
+  { id: "2.4.5", name: "Multiple ways", level: "AA", ask: "Is there more than one way to find each page, such as a menu and footer links?" },
+  { id: "2.4.6", name: "Headings and labels", level: "AA", ask: "Do headings and labels describe what follows?" },
+  { id: "2.4.7", name: "Focus visible", level: "AA", ask: "Can you always see which item is selected while pressing Tab?" },
+  { id: "2.4.11", name: "Focus not obscured", level: "AA", ask: "Does the fixed menu or chat ever fully cover the selected item? New in 2.2." },
+  { id: "2.5.1", name: "Pointer gestures", level: "A", ask: "Does anything that needs swiping or pinching also work with single taps?" },
+  { id: "2.5.2", name: "Pointer cancellation", level: "A", ask: "Can you press a button, slide off it and let go without setting it off?" },
+  { id: "2.5.3", name: "Label in name", level: "A", ask: "Does each button's screen reader name include its visible text?" },
+  { id: "2.5.4", name: "Motion actuation", level: "A", ask: "Does anything that uses shaking or tilting also have a button?" },
+  { id: "2.5.7", name: "Dragging movements", level: "AA", ask: "Can anything that's dragged also be done with clicks? New in 2.2." },
+  { id: "2.5.8", name: "Target size (minimum)", level: "AA", ask: "Are buttons and links at least 24 by 24 pixels, or well spaced? New in 2.2." },
+  { id: "3.1.1", name: "Language of page", level: "A", ask: "Is the page's language set correctly?" },
+  { id: "3.1.2", name: "Language of parts", level: "AA", ask: "Is any text in another language marked as that language?" },
+  { id: "3.2.1", name: "On focus", level: "A", ask: "Does selecting a field never open or submit something by itself?" },
+  { id: "3.2.2", name: "On input", level: "A", ask: "Does typing or choosing an option never change the page without warning?" },
+  { id: "3.2.3", name: "Consistent navigation", level: "AA", ask: "Are menus in the same order on every page?" },
+  { id: "3.2.4", name: "Consistent identification", level: "AA", ask: "Do things that do the same job have the same name everywhere?" },
+  { id: "3.2.6", name: "Consistent help", level: "A", ask: "Are contact and help links in the same place on every page? New in 2.2." },
+  { id: "3.3.1", name: "Error identification", level: "A", ask: "When a form is filled in wrong, does text say which field and what's wrong?" },
+  { id: "3.3.2", name: "Labels or instructions", level: "A", ask: "Does each field say what to enter, including required fields and formats?" },
+  { id: "3.3.3", name: "Error suggestion", level: "AA", ask: "Do error messages say how to fix the problem?" },
+  { id: "3.3.4", name: "Error prevention", level: "AA", ask: "Can legal, financial or data submissions be checked, corrected or undone?" },
+  { id: "3.3.7", name: "Redundant entry", level: "A", ask: "Are people never asked for the same information twice in one form? New in 2.2." },
+  { id: "3.3.8", name: "Accessible authentication", level: "AA", ask: "Can people sign in with paste or a password manager, without a puzzle? New in 2.2." },
+  { id: "4.1.2", name: "Name, role, value", level: "A", ask: "Does a screen reader say what each control is, and whether it's open or selected?" },
+  { id: "4.1.3", name: "Status messages", level: "AA", ask: "Are messages such as \"Sent\" read out without moving to them?" },
+];

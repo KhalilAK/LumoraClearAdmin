@@ -8,6 +8,7 @@ import { Database } from "./pages/Database";
 import { Logs } from "./pages/Logs";
 import { Health } from "./pages/Health";
 import { Updates } from "./pages/Updates";
+import { Website } from "./pages/Website";
 import { EditPage } from "./pages/EditPage";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="/health" element={<Health />} />
               <Route path="/edit" element={<EditPage />} />
               <Route path="/updates" element={<Updates />} />
+              <Route path="/website" element={<Website />} />
               <Route path="/database" element={<Database />} />
               <Route path="/" element={<Navigate to="/logs" replace />} />
             </Route>

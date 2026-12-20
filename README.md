@@ -64,6 +64,11 @@ its user, by hash.
   list works. What can be edited is listed in `frontend/src/config/editor.ts`.
 - **Updates** (`/updates`) — recent commits for each repo, from every branch or
   one at a time. Commits not yet in main are labelled with their branch.
+- **Website** (`/website`, read-only) — two tabs for lumoraclear.com. Updates
+  lists commits from the LumoraClear repo. Compliance checks every page linked
+  from the home page against WCAG 2.2 A and AA: the backend fetches the pages
+  and the browser runs axe-core on each in a sandboxed frame, at computer and
+  phone size. Rules a scan can't settle are listed with what to check by hand.
 - **Database** (`/database`, read-only) — pick a table to page through its live
   records (wide tables wrap into blocks; select one to see it in full) or switch to Columns for type, required,
   and foreign-key details. Table list is defined in

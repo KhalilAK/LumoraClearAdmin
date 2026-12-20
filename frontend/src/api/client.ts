@@ -83,6 +83,7 @@ export const api = {
     cachedGet<UpdatesResponse>(updatesPath(repoKey, branch, q, page, perPage)),
   prefetchUpdates: (repoKey: string, branch: string, q: string, page: number, perPage: number) =>
     prefetchGet(updatesPath(repoKey, branch, q, page, perPage)),
+  getWebsitePages: () => request<WebsitePages>("/api/website/pages"),
   getDashboardLayout: () => request<DashboardLayoutResponse>("/api/dashboard-layout"),
   putDashboardLayout: (order: string[]) =>
     request<DashboardLayoutResponse>("/api/dashboard-layout", { method: "PUT", body: JSON.stringify({ order }) }),
@@ -292,6 +293,11 @@ export interface UpdatesResponse {
   page: number;
   perPage: number;
   hasMore: boolean;
+}
+
+export interface WebsitePages {
+  site: string; // "https://..."
+  pages: { path: string; html?: string; error?: string }[];
 }
 
 export interface DashboardLayoutResponse {
