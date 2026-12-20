@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { supabase } from "../db.js";
 import { getTableByKey } from "../schema/tables.js";
-import { buildSearchFilter, matchesText, readQuery } from "../search.js";
+import { isAllowedRole } from "../session.js";
+import { matchesWhen } from "../when.js";
+import { buildSearchFilter, matchesText, readQuery, readWhen, searchByTime } from "../search.js";
 
 export const logsRouter = Router();
 
@@ -9,30 +11,52 @@ const MAX_LIMIT = 200;
 const DEFAULT_LIMIT = 50;
 
 // Read-only paginated audit_logs, newest first. Optional filters: failed=true,
-// and q to search. Separate from the generic
+// admin=true for what was done on this site, and q to search. Separate from the generic
 // /api/tables/:key/rows browser (which orders by primary key ascending) —
 // a log feed wants reverse-chronological order instead.
 logsRouter.get("/", async (req, res) => {
   const limit = Math.min(MAX_LIMIT, Math.max(1, parseInt(req.query.limit, 10) || DEFAULT_LIMIT));
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
 
-  let query = supabase.from("audit_logs").select("*", { count: "exact" });
-  if (req.query.failed === "true") query = query.eq("success", false);
-  const q = readQuery(req.query.q);
-  // Never null for this table: it has text columns, which match any search.
-  if (q) query = query.or(buildSearchFilter(getTableByKey("audit_logs").columns, q));
+  const adminOnly = req.query.admin === "true";
+  const start = (columns, options) => {
+    let query = supabase.from("audit_logs").select(columns, options);
+    if (adminOnly) query = query.like("action", "ADMIN\\_%"); // see audit.js
+    return req.query.failed === "true" ? query.eq("success", false) : query;
+  };
+  const order = (query) => query.order("timestamp", { ascending: false }).order("id");
 
-  const { data, error, count } = await query
-    .order("timestamp", { ascending: false })
-    .order("id")
-    .range(offset, offset + limit - 1);
+  const q = readQuery(req.query.q);
+  const when = readWhen(req.query);
+  let result;
+  if (when && !when.dates) {
+    result = await searchByTime({ start, columns: "*", column: "timestamp", when, order, limit, offset });
+  } else {
+    let query = start("*", { count: "exact" });
+    // Never null for this table: it has text columns, which match any search.
+    if (q) query = query.or(buildSearchFilter(getTableByKey("audit_logs").columns, q, when));
+    result = await order(query).range(offset, offset + limit - 1);
+  }
+  const { data, error, count } = result;
 
   if (error) {
     console.error("[logs] failed to read audit_logs:", error.message);
     return res.status(502).json({ error: "Database query failed" });
   }
 
-  res.json({ rows: data, total: count, limit, offset });
+  if (!adminOnly) return res.json({ rows: data, total: count, limit, offset });
+
+  // Names are encrypted and this server can't read them, so say who it was by role.
+  const ids = [...new Set(data.map((row) => row.user_id).filter(Boolean))];
+  const people = ids.length ? await supabase.from("users").select("id, role").in("id", ids) : { data: [] };
+  if (people.error) console.error("[logs] failed to look up who did it:", people.error.message);
+  const roles = new Map((people.data ?? []).map(({ id, role }) => [id, role]));
+  const who = (id) => {
+    if (id === null) return "Unknown email";
+    if (id === req.admin.id) return "You";
+    return isAllowedRole(roles.get(id)) ? roles.get(id) : roles.has(id) ? "Not an admin" : null;
+  };
+  res.json({ rows: data.map((row) => ({ ...row, who: who(row.user_id) })), total: count, limit, offset });
 });
 
 // Some repos are private, so an unauthenticated request 404s (GitHub hides
@@ -184,6 +208,7 @@ logsRouter.get(
     const unmerged = await unmergedCommits(target, branches);
     const branchesBySha = new Map(unmerged.map((entry) => [entry.commit.sha, entry.branches]));
     const q = readQuery(req.query.q);
+    const when = readWhen(req.query);
     const end = page * perPage;
 
     const depth = q ? SEARCH_DEPTH : end;
@@ -195,7 +220,7 @@ logsRouter.get(
       commit.sha,
       ...(branchesBySha.get(commit.sha) ?? []),
     ];
-    const matches = q ? history.data.filter((commit) => searchable(commit).some((text) => matchesText(text, q))) : history.data;
+    const matches = q ? history.data.filter((commit) => searchable(commit).some((text) => matchesText(text, q)) || (when && matchesWhen(commit.commit.author.date, when))) : history.data;
     const data = matches.slice(end - perPage, end);
     const hasMore = matches.length > end || (!q && history.hasMore);
 

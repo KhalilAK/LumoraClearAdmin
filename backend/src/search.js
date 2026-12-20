@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { dailyRanges, parseWhen, rangesFor, readTimeZone } from "./when.js";
 
 const MAX_QUERY_LENGTH = 100;
 const INT32_MAX = 2147483647;
@@ -7,6 +8,12 @@ const INT32_MAX = 2147483647;
 export function readQuery(value) {
   return typeof value === "string" ? value.trim().slice(0, MAX_QUERY_LENGTH) : "";
 }
+
+// ?q= and ?tz= read as a date or time, or null if it's something else.
+export const readWhen = (query) => parseWhen(readQuery(query.q), readTimeZone(query.tz));
+
+const inRanges = (column, ranges) =>
+  ranges.map(([from, to]) => `and(${column}.gte.${new Date(from).toISOString()},${column}.lt.${new Date(to).toISOString()})`);
 
 // Quotes a value for PostgREST's or=(...) syntax, so commas, dots and brackets
 // typed by the user stay part of the value.
@@ -25,27 +32,13 @@ function uuidRange(q) {
   return [toUuid(hex.padEnd(32, "0")), toUuid(hex.padEnd(32, "f"))];
 }
 
-// "2026-12-18" or "Dec 18, 2026" -> that day and the next, as YYYY-MM-DD (UTC).
-function dayRange(q) {
-  let iso = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : null;
-  if (!iso && /^[a-z]{3,9}\.? \d{1,2},? \d{4}$/i.test(q)) {
-    const parsed = new Date(`${q} UTC`);
-    if (!Number.isNaN(parsed.getTime())) iso = parsed.toISOString().slice(0, 10);
-  }
-  if (!iso) return null;
-  const start = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== iso) return null;
-  return [iso, new Date(start.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)];
-}
-
 // Builds a PostgREST or=(...) filter matching `q` against every column that
 // could hold it, or null if none could. `columns` is the static metadata from
 // schema/tables.js, so column names never come from the client. Secret columns
 // are skipped, or searching could be used to guess them piece by piece.
-export function buildSearchFilter(columns, q) {
+export function buildSearchFilter(columns, q, when = null) {
   const pattern = quote(likePattern(q));
   const uuids = uuidRange(q);
-  const days = dayRange(q);
   const amount = q.replace(/[$,]/g, "");
   const number = /^-?\d+(\.\d+)?$/.test(amount) && amount.length <= 15 ? Number(amount) : null;
   const conditions = [];
@@ -69,14 +62,42 @@ export function buildSearchFilter(columns, q) {
       (type === "bigint" || (type === "integer" && Math.abs(number) <= INT32_MAX))
     ) {
       conditions.push(`${name}.eq.${number}`);
-    } else if (days && type === "date") {
-      conditions.push(`${name}.eq.${days[0]}`);
-    } else if (days && type === "timestamp") {
-      conditions.push(`and(${name}.gte.${days[0]},${name}.lt.${days[1]})`);
+    } else if (when?.dates && !when.time && type === "date") {
+      for (const { year, month, day } of when.dates) conditions.push(`${name}.eq.${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+    } else if (when?.dates && type === "timestamp") {
+      conditions.push(...inRanges(name, rangesFor(when)));
     }
   }
 
   return conditions.length > 0 ? conditions.join(",") : null;
+}
+
+// Finds records made at a time of day, on any date. The database can't compare
+// only the time, so this asks for that minute on every day there is, a group of
+// days per request. `column` must be what the list is sorted by, newest first.
+// `start(columns, options)` begins a query with any other filters applied.
+export async function searchByTime({ start, columns, column, when, order, limit, offset }) {
+  const first = await start(column).order(column, { ascending: true }).limit(1);
+  if (first.error) return first;
+  if (first.data.length === 0) return { data: [], count: 0, error: null };
+
+  const filters = dailyRanges(when, Date.parse(first.data[0][column])).map((ranges) => inRanges(column, ranges).join(","));
+  const counts = await Promise.all(filters.map((filter) => start(column, { count: "exact", head: true }).or(filter)));
+  const failed = counts.find((result) => result.error);
+  if (failed) return failed;
+
+  // Take the wanted rows from whichever groups hold them.
+  const pieces = [];
+  let skip = offset;
+  let want = limit;
+  counts.forEach(({ count }, i) => {
+    const take = Math.min(want, Math.max(0, count - skip));
+    if (take > 0) pieces.push({ filter: filters[i], from: skip, to: skip + take - 1 });
+    skip = Math.max(0, skip - count);
+    want -= take;
+  });
+  const rows = await Promise.all(pieces.map(({ filter, from, to }) => order(start(columns).or(filter)).range(from, to)));
+  return rows.find((result) => result.error) ?? { data: rows.flatMap((result) => result.data), count: counts.reduce((sum, { count }) => sum + count, 0), error: null };
 }
 
 // Same word matching as likePattern, for data already in memory.
