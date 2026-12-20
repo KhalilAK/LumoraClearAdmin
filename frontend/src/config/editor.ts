@@ -129,6 +129,7 @@ export const SCREENS: Record<string, Screen> = {
       { key: "sectionTitle", label: "Box title" },
       { key: "modeLabel", label: "Mode label" },
       { key: "modeDescription", label: "Mode description" },
+      { key: "systemLabel", label: "System option" },
       { key: "lightLabel", label: "Light option" },
       { key: "darkLabel", label: "Dark option" },
     ],
