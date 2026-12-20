@@ -51,7 +51,8 @@ are stored encrypted, so they can't be searched; a full email address does find
 its user, by hash.
 
 - **Logs** (`/logs`) — audit trail grouped by day, with errors and notes shown
-  inline. The Admin activity tab shows only what was done on this site.
+  inline. The Admin activity tab shows only what was done on this site: logins,
+  pages and tabs opened, records viewed and changes saved.
 - **Health** (`/health`, read-only) — two tabs. Endpoints shows each API
   endpoint with its request count, failures, response codes and timing (from
   `request_stats`). Call log is a live list of individual requests with status
