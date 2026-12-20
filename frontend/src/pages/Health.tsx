@@ -215,7 +215,7 @@ function CallLog({ target, onShowAll }: { target: Target | null; onShowAll: () =
   return (
     <>
       <div className="filter-row" ref={topRef}>
-        <SearchBox label="Search calls" hint="endpoint, status or message" onSearch={setSearch} />
+        <SearchBox label="Search calls" hint="endpoint, status, date or time" onSearch={setSearch} />
         <Segmented
           label="Which calls"
           options={[

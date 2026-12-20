@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, type AuditLogRow } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
 import { ListFooter } from "../components/ListFooter";
@@ -29,32 +30,55 @@ function summarizeUserAgent(ua: string | null): string | null {
   return `${browser} on ${os}`;
 }
 
+type Tab = "all" | "admin";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "all", label: "All activity" },
+  { value: "admin", label: "Admin activity" },
+];
+
+// The open tab lives in the address: /logs?tab=admin
 export function Logs() {
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "admin" ? "admin" : "all";
+
+  return (
+    <div className="page-stack">
+      <div className="toolbar-row">
+        <div>
+          <h1 className="page-title">Logs</h1>
+          <p className="page-subtitle">
+            {tab === "admin" ? "Logins, records viewed and changes made on this site, newest first." : "Account and data activity, newest first."}
+          </p>
+        </div>
+        <Segmented label="Logs view" options={TABS} value={tab} onChange={(next) => setParams(next === "admin" ? { tab: next } : {})} />
+      </div>
+      <LogList key={tab} admin={tab === "admin"} />
+    </div>
+  );
+}
+
+function LogList({ admin }: { admin: boolean }) {
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<"all" | "failed">("all");
   const failed = show === "failed";
 
   const list = useInfiniteList<AuditLogRow>(
-    JSON.stringify([search, show]),
+    JSON.stringify([admin, search, show]),
     async (offset, limit) => {
-      const res = await api.getLogs({ q: search, failed, limit, offset });
+      const res = await api.getLogs({ admin, q: search, failed, limit, offset });
       const end = offset + res.rows.length;
       // Warm the next batch so scrolling doesn't have to wait for it.
-      if (end < res.total) api.prefetchLogs({ q: search, failed, limit: BATCH_SIZE, offset: end });
+      if (end < res.total) api.prefetchLogs({ admin, q: search, failed, limit: BATCH_SIZE, offset: end });
       return { rows: res.rows, total: res.total, hasMore: end < res.total };
     },
     (log) => log.id
   );
 
   return (
-    <div className="page-stack">
-      <div>
-        <h1 className="page-title">Logs</h1>
-        <p className="page-subtitle">Account and data activity, newest first.</p>
-      </div>
-
+    <>
       <div className="filter-row">
-        <SearchBox label="Search logs" hint="action, ID, IP or date" onSearch={setSearch} />
+        <SearchBox label="Search logs" hint="action, ID, IP, date or time" onSearch={setSearch} />
         <Segmented
           label="Which logs"
           options={[
@@ -81,7 +105,7 @@ export function Logs() {
       {list.rows && (
         <section className="card card-flush" aria-busy={list.loading}>
           {list.rows.length === 0 ? (
-            <p className="empty-state">{search ? `Nothing matches "${search}".` : failed ? "No failed activity." : "No activity recorded yet."}</p>
+            <p className="empty-state">{search ? `Nothing matches "${search}".` : failed ? "No failed activity." : admin ? "No admin activity recorded yet." : "No activity recorded yet."}</p>
           ) : (
             <table className="log-table">
               <thead>
@@ -89,8 +113,8 @@ export function Logs() {
                   <th scope="col">Time</th>
                   <th scope="col">Action</th>
                   <th scope="col">Result</th>
-                  <th scope="col">User</th>
-                  <th scope="col">Target</th>
+                  <th scope="col">{admin ? "Who" : "User"}</th>
+                  {!admin && <th scope="col">Target</th>}
                   <th scope="col">Device</th>
                   <th scope="col">IP address</th>
                 </tr>
@@ -99,10 +123,10 @@ export function Logs() {
                 {groupByDay(list.rows, (log) => log.timestamp).map((group) => (
                   <Fragment key={group.day}>
                     <tr className="day-row">
-                      <th colSpan={7}>{group.day}</th>
+                      <th colSpan={admin ? 6 : 7}>{group.day}</th>
                     </tr>
                     {group.items.map((log) => (
-                      <LogRow key={log.id} log={log} />
+                      <LogRow key={log.id} log={log} admin={admin} />
                     ))}
                   </Fragment>
                 ))}
@@ -112,11 +136,34 @@ export function Logs() {
           <ListFooter list={list} />
         </section>
       )}
-    </div>
+    </>
   );
 }
 
-function LogRow({ log }: { log: AuditLogRow }) {
+const CHANGES: [RegExp, string][] = [
+  [/^\/api\/theme\//, "App colors"],
+  [/^\/api\/card-style/, "Box style"],
+  [/^\/api\/(dashboard|page)-layout/, "Screen order"],
+  [/^\/api\/page-content\//, "App text"],
+  [/^\/api\/design\/draft/, "Draft"],
+  [/^\/api\/design\/images/, "Picture uploaded"],
+  [/^\/api\/design\/history/, "Version saved"],
+  [/^\/api\/design/, "Text, boxes and pictures"],
+];
+
+// What an admin did, in words. Changes are recorded as the request that made
+// them, such as "PUT /api/theme/colors" (see audit.js in the backend).
+function adminDetail(log: AuditLogRow): string | null {
+  if (log.action === "ADMIN_CHANGED") {
+    const path = log.notes?.split(" ")[1] ?? "";
+    return CHANGES.find(([pattern]) => pattern.test(path))?.[1] ?? log.notes;
+  }
+  if (log.action === "ADMIN_RECORDS_VIEWED" && log.target_type) return `${fieldLabel(log.target_type)}: ${log.notes}`;
+  return log.notes;
+}
+
+function LogRow({ log, admin }: { log: AuditLogRow; admin: boolean }) {
+  const notes = admin ? adminDetail(log) : log.notes;
   const target = log.target_type ? `${fieldLabel(log.target_type)}${log.target_id !== null ? ` ${shortId(log.target_id)}` : ""}` : "—";
 
   return (
@@ -126,10 +173,10 @@ function LogRow({ log }: { log: AuditLogRow }) {
       </td>
       <td className="log-action">
         <span className="log-action-name" title={log.action}>
-          {formatAction(log.action)}
+          {formatAction(admin ? log.action.replace(/^ADMIN_/, "") : log.action)}
         </span>
         {!log.success && log.error_message && <span className="log-error">{log.error_message}</span>}
-        {log.notes && <span className="log-note">{log.notes}</span>}
+        {notes && <span className="log-note">{notes}</span>}
       </td>
       <td className="log-result">
         {log.success ? (
@@ -144,12 +191,14 @@ function LogRow({ log }: { log: AuditLogRow }) {
           </span>
         )}
       </td>
-      <td data-label="User" title={log.user_id ?? undefined}>
-        {log.user_id !== null ? shortId(log.user_id) : "System"}
+      <td data-label={admin ? "Who" : "User"} title={log.user_id ?? undefined}>
+        {admin && log.who ? log.who : log.user_id !== null ? shortId(log.user_id) : "System"}
       </td>
-      <td data-label="Target" title={log.target_id ?? undefined}>
-        {target}
-      </td>
+      {!admin && (
+        <td data-label="Target" title={log.target_id ?? undefined}>
+          {target}
+        </td>
+      )}
       <td data-label="Device" title={log.user_agent ?? undefined}>
         {summarizeUserAgent(log.user_agent) ?? "—"}
       </td>

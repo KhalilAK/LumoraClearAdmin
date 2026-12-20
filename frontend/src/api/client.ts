@@ -41,16 +41,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// "?a=1&b=2", leaving out anything empty.
+// "?a=1&b=2", leaving out anything empty. A search also sends the time zone, so
+// dates and times mean the ones shown on screen.
 function queryString(params: Record<string, string | number | boolean | undefined>): string {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) if (value) query.set(name, String(value));
+  if (params.q) query.set("tz", Intl.DateTimeFormat().resolvedOptions().timeZone);
   return `?${query}`;
 }
 
 const tableRowsPath = (key: string, q: string, limit: number, offset: number) =>
   `/api/tables/${encodeURIComponent(key)}/rows${queryString({ q, limit, offset })}`;
-const logsPath = (options: ListOptions) => `/api/logs${queryString({ ...options })}`;
+const logsPath = (options: LogOptions) => `/api/logs${queryString({ ...options })}`;
 const updatesPath = (repoKey: string, branch: string, q: string, page: number, perPage: number) =>
   `/api/logs/updates/${encodeURIComponent(repoKey)}${queryString({ branch, q, page, per_page: perPage })}`;
 
@@ -74,8 +76,8 @@ export const api = {
   putThemeColors: (mode: "light" | "dark", colors: Record<string, string>) =>
     request<Record<string, unknown>>("/api/theme/colors", { method: "PUT", body: JSON.stringify({ mode, colors }) }),
 
-  getLogs: (options: ListOptions) => cachedGet<LogsResponse>(logsPath(options)),
-  prefetchLogs: (options: ListOptions) => prefetchGet(logsPath(options)),
+  getLogs: (options: LogOptions) => cachedGet<LogsResponse>(logsPath(options)),
+  prefetchLogs: (options: LogOptions) => prefetchGet(logsPath(options)),
   getEndpointHealth: (range: HealthRange) => request<EndpointHealth[]>(`/api/monitor/endpoints?range=${range}`),
   getRequestLogs: (options: ListOptions & { method?: string; endpoint?: string }) =>
     request<RequestLogsResponse>(`/api/monitor/requests${queryString({ ...options })}`),
@@ -169,6 +171,10 @@ export interface ListOptions {
   failed?: boolean;
 }
 
+export interface LogOptions extends ListOptions {
+  admin?: boolean; // only what was done on this site
+}
+
 export interface ColumnMeta {
   name: string;
   type: string;
@@ -230,6 +236,7 @@ export interface AuditLogRow {
   error_message: string | null;
   notes: string | null;
   timestamp: string;
+  who?: string | null; // admin activity only: "You", a role, or null when the account is gone
 }
 
 export interface LogsResponse {

@@ -39,7 +39,7 @@ export function CommitFeed({ repoKey }: { repoKey: string }) {
   return (
     <>
       <div className="filter-row">
-        <SearchBox label="Search commits" hint="message, author or ID" onSearch={setSearch} />
+        <SearchBox label="Search commits" hint="message, author, date or time" onSearch={setSearch} />
         <select className="text-input branch-select" aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}>
           <option value="">All branches</option>
           {branches.map((name) => (

@@ -153,7 +153,7 @@ export function Database() {
           <SearchBox
             key={selectedTable.key}
             label={`Search ${selectedTable.displayName}`}
-            hint={selectedTable.columns.some((c) => c.name === "email_hash") ? "full email, ID or any value" : undefined}
+            hint={selectedTable.columns.some((c) => c.name === "email_hash") ? "full email, ID, date or any value" : "any value, date or time"}
             onSearch={setSearch}
           />
         )}
