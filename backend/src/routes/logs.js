@@ -35,16 +35,23 @@ logsRouter.get("/", async (req, res) => {
   res.json({ rows: data, total: count, limit, offset });
 });
 
-// Both repos are private, so an unauthenticated request 404s (GitHub hides
+// Some repos are private, so an unauthenticated request 404s (GitHub hides
 // private repos from callers who can't prove access, rather than returning
-// 403) — this is why GITHUB_API_KEY has to actually be sent.
+// 403) — this is why GITHUB_API_KEY has to actually be sent, and why a new
+// private repo has to be added to that token on GitHub first.
 const REPOS = {
   lumoraClearApp: { owner: "KhalilAK", repo: "LumoraClearApp", label: "LumoraClearApp" },
   lumoraClearAdmin: { owner: "KhalilAK", repo: "LumoraClearAdmin", label: "LumoraClearAdmin" },
+  // Shown on the Website page instead of in the Updates page's list.
+  website: { owner: "KhalilAK", repo: "LumoraClear", label: "Website", ownPage: true },
 };
 
 logsRouter.get("/repos", (req, res) => {
-  res.json(Object.entries(REPOS).map(([key, { label }]) => ({ key, label })));
+  res.json(
+    Object.entries(REPOS)
+      .filter(([, { ownPage }]) => !ownPage)
+      .map(([key, { label }]) => ({ key, label }))
+  );
 });
 
 // GitHub responses are cached briefly per URL — commits change rarely, and

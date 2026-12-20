@@ -13,6 +13,7 @@ import { pageLayoutRouter } from "./routes/pageLayout.js";
 import { pageContentRouter } from "./routes/pageContent.js";
 import { cardStyleRouter } from "./routes/cardStyle.js";
 import { designRouter } from "./routes/design.js";
+import { websiteRouter } from "./routes/website.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -70,6 +71,7 @@ app.use("/api/page-layout", requireAuth, pageLayoutRouter);
 app.use("/api/page-content", requireAuth, pageContentRouter);
 app.use("/api/card-style", requireAuth, cardStyleRouter);
 app.use("/api/design", requireAuth, designRouter);
+app.use("/api/website", requireAuth, websiteRouter);
 
 
 const port = process.env.PORT || 4000;
