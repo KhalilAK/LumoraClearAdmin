@@ -386,6 +386,14 @@ textarea {
   gap: 16px;
 }
 
+.info-banner {
+  background: var(--boxBackground);
+  color: var(--secondaryText);
+  border: 1px solid color-mix(in srgb, var(--secondaryText) 30%, transparent);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+
 .error-banner {
   background: var(--errorLightLight);
   color: var(--error-text);

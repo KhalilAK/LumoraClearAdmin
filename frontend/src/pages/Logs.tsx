@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api, type AuditLogRow } from "../api/client";
+import { api, type AuditLogRow, type LogsResponse } from "../api/client";
 import { Skeleton } from "../components/Skeleton";
 import { ListFooter } from "../components/ListFooter";
 import { SearchBox } from "../components/SearchBox";
@@ -58,15 +58,24 @@ export function Logs() {
   );
 }
 
+// Why Who shows roles instead of names (see backend/src/names.js).
+const NAME_PROBLEMS = {
+  missing: "Names aren't shown: ENCRYPTION_KEY isn't set on the admin server (Render). Add the app's key there.",
+  invalid: "Names aren't shown: the admin server's ENCRYPTION_KEY isn't 64 letters and numbers. Paste only the key itself.",
+  mismatch: "Names aren't shown: the admin server's ENCRYPTION_KEY isn't the one the app uses.",
+};
+
 function LogList({ admin }: { admin: boolean }) {
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<"all" | "failed">("all");
   const failed = show === "failed";
+  const [names, setNames] = useState<LogsResponse["names"]>();
 
   const list = useInfiniteList<AuditLogRow>(
     JSON.stringify([admin, search, show]),
     async (offset, limit) => {
       const res = await api.getLogs({ admin, q: search, failed, limit, offset });
+      setNames(res.names);
       const end = offset + res.rows.length;
       // Warm the next batch so scrolling doesn't have to wait for it.
       if (end < res.total) api.prefetchLogs({ admin, q: search, failed, limit: BATCH_SIZE, offset: end });
@@ -90,6 +99,7 @@ function LogList({ admin }: { admin: boolean }) {
         />
       </div>
 
+      {admin && names && names !== "ok" && <div className="info-banner">{NAME_PROBLEMS[names]}</div>}
       {!list.rows && list.error && <div className="error-banner">{list.error}</div>}
 
       {!list.rows && !list.error && (

@@ -247,6 +247,7 @@ export interface LogsResponse {
   total: number;
   limit: number;
   offset: number;
+  names?: "ok" | "missing" | "invalid" | "mismatch"; // admin activity only
 }
 
 export type HealthRange = "24h" | "7d" | "30d";
