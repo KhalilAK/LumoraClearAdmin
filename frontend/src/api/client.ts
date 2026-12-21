@@ -92,6 +92,9 @@ export const api = {
   prefetchUpdates: (repoKey: string, branch: string, q: string, page: number, perPage: number) =>
     prefetchGet(updatesPath(repoKey, branch, q, page, perPage)),
   getWebsitePages: () => request<WebsitePages>("/api/website/pages"),
+  getWebsiteSiteFiles: () => request<WebsiteSiteFiles>("/api/website/site-files"),
+  getWebsiteSpeed: (path: string, strategy: "mobile" | "desktop") =>
+    request<PageSpeed>(`/api/website/speed${queryString({ path, strategy })}`),
   getDashboardLayout: () => request<DashboardLayoutResponse>("/api/dashboard-layout"),
   putDashboardLayout: (order: string[]) =>
     request<DashboardLayoutResponse>("/api/dashboard-layout", { method: "PUT", body: JSON.stringify({ order }) }),
@@ -307,6 +310,27 @@ export interface UpdatesResponse {
   page: number;
   perPage: number;
   hasMore: boolean;
+}
+
+// What search engines read about the whole site (backend/src/routes/website.js).
+export interface WebsiteSiteFiles {
+  site: string;
+  robots: { status: number; found: boolean; text: string | null; error?: string };
+  sitemap: {
+    files: { url: string; status: number; found: boolean; error?: string }[];
+    urls: string[];
+    checked: { url: string; status: number; to: string | null }[]; // the first 50
+  };
+  redirects: { from: string; steps: { status: number; to: string }[]; to: string | null; status: number }[];
+}
+
+// Google PageSpeed Insights for one page at one size (backend/src/routes/website.js).
+export interface PageSpeed {
+  path: string;
+  strategy: "mobile" | "desktop";
+  score: number; // 0 to 100
+  metrics: Record<"lcp" | "cls" | "tbt" | "fcp" | "si", { value: number | null; display: string | null }>;
+  fixes: { title: string; detail: string | null; savingsMs: number; helpsLayout: boolean }[];
 }
 
 export interface WebsitePages {

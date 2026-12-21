@@ -170,6 +170,7 @@ export interface Progress {
   percent: number; // moves on as each page finishes at each size
   page: number; // the one being checked, from 1; 0 while the website loads
   pages: number;
+  stage?: string; // shown in place of "Page 1 of 5"
 }
 
 export async function checkWebsite(onProgress: (progress: Progress) => void): Promise<Report> {
