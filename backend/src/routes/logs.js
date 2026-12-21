@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { supabase } from "../db.js";
 import { getTableByKey } from "../schema/tables.js";
-import { adminNames } from "../names.js";
+import { adminNames, nameStatus } from "../names.js";
 import { isAllowedRole } from "../session.js";
 import { matchesWhen } from "../when.js";
 import { buildSearchFilter, matchesText, readQuery, readWhen, searchByTime } from "../search.js";
@@ -62,7 +62,7 @@ logsRouter.get("/", async (req, res) => {
     if (id === req.admin.id) return name ? `${name} (you)` : "You";
     return name ? `${name} (${role})` : role;
   };
-  res.json({ rows: data.map((row) => ({ ...row, who: who(row.user_id) })), total: count, limit, offset });
+  res.json({ rows: data.map((row) => ({ ...row, who: who(row.user_id) })), total: count, limit, offset, names: nameStatus() });
 });
 
 // Some repos are private, so an unauthenticated request 404s (GitHub hides
